@@ -37,14 +37,21 @@ export class BgaRoutingCopper {
     this.layers = Array.from({ length: grid.layerCount }, (_, layer) => layer)
     const ownerByConnectivityKey = new Map<BgaConnectivityKey, number>()
     for (const [index, connection] of board.connections.entries()) {
-      ownerByConnectivityKey.set(connection.name, index + 1)
+      const owner = index + 1
+      ownerByConnectivityKey.set(connection.name, owner)
+      if (connection.rootConnectionName)
+        ownerByConnectivityKey.set(connection.rootConnectionName, owner)
+      for (const rootName of connection.__rootConnectionNames ?? [])
+        ownerByConnectivityKey.set(rootName, owner)
+      if (connection.source_trace_id)
+        ownerByConnectivityKey.set(connection.source_trace_id, owner)
       for (const point of connection.pointsToConnect) {
-        if (point.pointId) ownerByConnectivityKey.set(point.pointId, index + 1)
+        if (point.pointId) ownerByConnectivityKey.set(point.pointId, owner)
         if (point.pcb_port_id)
-          ownerByConnectivityKey.set(point.pcb_port_id, index + 1)
+          ownerByConnectivityKey.set(point.pcb_port_id, owner)
       }
-      const width = grid.widthByConnectionName.get(connection.name)!
-      if (!this.wires.has(width))
+      const width = grid.widthByConnectionName.get(connection.name)
+      if (width !== undefined && !this.wires.has(width))
         this.wires.set(width, new Int32Array(grid.cellCount))
     }
     this.viaKeepout = new Uint8Array(grid.layerSize)
@@ -52,11 +59,30 @@ export class BgaRoutingCopper {
     for (const obstacle of board.obstacles) {
       const owner = obstacle.connectedTo
         .map((connectivityKey) => ownerByConnectivityKey.get(connectivityKey))
-        .find((owner) => owner !== undefined)
+        .find((candidate) => candidate !== undefined)
       this.markObstacle(obstacle, owner ?? foreignCopper)
     }
-    for (const trace of board.fixedTraces)
-      this.markRoute(trace.route, foreignCopper)
+    for (const trace of board.fixedTraces) {
+      let traceOwner =
+        ownerByConnectivityKey.get(trace.connection_name) ??
+        (trace.source_trace_id
+          ? ownerByConnectivityKey.get(trace.source_trace_id)
+          : undefined)
+      if (traceOwner === undefined) {
+        for (const point of trace.route) {
+          if (point.route_type !== "wire") continue
+          traceOwner =
+            (point.start_pcb_port_id
+              ? ownerByConnectivityKey.get(point.start_pcb_port_id)
+              : undefined) ??
+            (point.end_pcb_port_id
+              ? ownerByConnectivityKey.get(point.end_pcb_port_id)
+              : undefined)
+          if (traceOwner !== undefined) break
+        }
+      }
+      this.markRoute(trace.route, traceOwner ?? foreignCopper)
+    }
   }
 
   private mark(primitive: CopperPrimitive): void {
