@@ -13,21 +13,34 @@ export function getEscapedTerminalPairs(
   grid: BgaRoutingGrid,
 ): TerminalPair[] | undefined {
   if (!terminals.length || pointPairs.length !== terminals.length - 1) return
-  const connectionNameByTerminalPair = new Map<
+  const terminalIdByAlias: Record<BgaTerminalId, BgaTerminalId> = {}
+  for (const terminal of terminals) {
+    terminalIdByAlias[terminal.terminalId] = terminal.terminalId
+    if (terminal.point.pcb_port_id) {
+      terminalIdByAlias[terminal.point.pcb_port_id] = terminal.terminalId
+    }
+    if (terminal.point.pointId) {
+      terminalIdByAlias[terminal.point.pointId] = terminal.terminalId
+    }
+  }
+  const connectionNameByTerminalPair: Record<
     BgaTerminalId,
-    Map<BgaTerminalId, BgaConnectionName>
-  >()
+    Record<BgaTerminalId, BgaConnectionName>
+  > = {}
   for (const pair of pointPairs) {
     const [first, second] = pair.pointsToConnect
-    const start = first?.pcb_port_id ?? first?.pointId
-    const end = second?.pcb_port_id ?? second?.pointId
-    if (!start || !end || pair.pointsToConnect.length !== 2) return
-    if (!connectionNameByTerminalPair.has(start))
-      connectionNameByTerminalPair.set(start, new Map())
-    if (!connectionNameByTerminalPair.has(end))
-      connectionNameByTerminalPair.set(end, new Map())
-    connectionNameByTerminalPair.get(start)!.set(end, pair.name)
-    connectionNameByTerminalPair.get(end)!.set(start, pair.name)
+    if (!first || !second || pair.pointsToConnect.length !== 2) return
+    const start =
+      (first.pcb_port_id ? terminalIdByAlias[first.pcb_port_id] : null) ??
+      (first.pointId ? terminalIdByAlias[first.pointId] : null)
+    const end =
+      (second.pcb_port_id ? terminalIdByAlias[second.pcb_port_id] : null) ??
+      (second.pointId ? terminalIdByAlias[second.pointId] : null)
+    if (!start || !end || start === end) return
+    connectionNameByTerminalPair[start] ??= {}
+    connectionNameByTerminalPair[end] ??= {}
+    connectionNameByTerminalPair[start][end] = pair.name
+    connectionNameByTerminalPair[end][start] = pair.name
   }
   const routed = new Set([terminals[0]!])
   const branches: TerminalPair[] = []
@@ -38,9 +51,8 @@ export function getEscapedTerminalPairs(
       const first = grid.getPoint(start.viaSite)
       for (const end of terminals) {
         if (routed.has(end)) continue
-        const connectionName = connectionNameByTerminalPair
-          .get(start.terminalId)
-          ?.get(end.terminalId)
+        const connectionName =
+          connectionNameByTerminalPair[start.terminalId]?.[end.terminalId]
         if (!connectionName) continue
         const last = grid.getPoint(end.viaSite)
         const distance = Math.hypot(first.x - last.x, first.y - last.y)
