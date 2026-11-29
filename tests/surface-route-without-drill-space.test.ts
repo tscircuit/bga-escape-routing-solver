@@ -20,8 +20,26 @@ test("shows the top-layer connection above an occupied inner layer", async (): P
       },
     ],
   }
-  const solver = new BgaEscapeRoutingSolver({ ...twoPadEscape, board })
+  const solver = new BgaEscapeRoutingSolver({
+    ...twoPadEscape,
+    board,
+    terminalRouting: "start_on_pad",
+  })
   solver.solve()
+
+  const [trace] = solver.getOutput()
+  expect(trace?.route).toEqual([
+    expect.objectContaining({
+      route_type: "wire",
+      layer: "top",
+      start_pcb_port_id: "port_0",
+    }),
+    expect.objectContaining({
+      route_type: "wire",
+      layer: "top",
+      end_pcb_port_id: "port_1",
+    }),
+  ])
 
   const graphics = solver.visualize()
   const topCopper = {

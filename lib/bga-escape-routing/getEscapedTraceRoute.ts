@@ -3,7 +3,10 @@ import { getLayerName } from "./routingLayers"
 import type { BgaRoutingCopper } from "./BgaRoutingCopper"
 import type { RoutingTerminal, TerminalEscape } from "./findTerminalEscape"
 
-export type EscapedTerminal = RoutingTerminal & TerminalEscape
+export type EscapedTerminal = RoutingTerminal & {
+  path: number[]
+  viaSite?: number
+}
 export type TerminalPair = {
   start: EscapedTerminal
   end: EscapedTerminal
@@ -55,7 +58,7 @@ function getWireAndViaRoute(
 }
 
 export function getReservedEscapeRoute(
-  terminal: EscapedTerminal,
+  terminal: RoutingTerminal & TerminalEscape,
   copper: BgaRoutingCopper,
 ): Route {
   const { point, path, width, viaSite } = terminal
@@ -112,10 +115,19 @@ export function getEscapedTraceRoute(
     layer: end.point.layer,
     end_pcb_port_id: end.point.pcb_port_id,
   }
-  if (Math.hypot(first.x - startWire.x, first.y - startWire.y) > 1e-9)
+  if (first === last) return [startWire, endWire]
+  // A surface route starts at the pad center. Keep a separate grid vertex
+  // when it locates a drill or begins a reserved escape.
+  if (
+    (start.viaSite !== undefined || route[1]?.route_type === "via") &&
+    Math.hypot(first.x - startWire.x, first.y - startWire.y) > 1e-9
+  )
     route.unshift(startWire)
   else Object.assign(first, startWire)
-  if (Math.hypot(last.x - endWire.x, last.y - endWire.y) > 1e-9)
+  if (
+    (end.viaSite !== undefined || route.at(-2)?.route_type === "via") &&
+    Math.hypot(last.x - endWire.x, last.y - endWire.y) > 1e-9
+  )
     route.push(endWire)
   else Object.assign(last, endWire)
   return route

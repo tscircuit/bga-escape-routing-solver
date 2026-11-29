@@ -35,14 +35,14 @@ export function getEscapedTerminalPairs(
     let shortest = Infinity
     let next: TerminalPair | undefined
     for (const start of routed) {
-      const first = grid.getPoint(start.viaSite)
+      const first = grid.getPoint(start.viaSite ?? start.cell)
       for (const end of terminals) {
         if (routed.has(end)) continue
         const connectionName = connectionNameByTerminalPair
           .get(start.terminalId)
           ?.get(end.terminalId)
         if (!connectionName) continue
-        const last = grid.getPoint(end.viaSite)
+        const last = grid.getPoint(end.viaSite ?? end.cell)
         const distance = Math.hypot(first.x - last.x, first.y - last.y)
         if (distance >= shortest) continue
         next = { start, end, connectionName }

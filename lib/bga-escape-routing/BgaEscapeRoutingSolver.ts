@@ -14,12 +14,12 @@ import {
   findTerminalEscape,
   type RoutingTerminal,
   type EscapeSites,
+  type TerminalEscape,
 } from "./findTerminalEscape"
 import { getEscapedTerminalPairs } from "./getEscapedTerminalPairs"
 import {
   getEscapedTraceRoute,
   getReservedEscapeRoute,
-  type EscapedTerminal,
   type TerminalPair,
 } from "./getEscapedTraceRoute"
 
@@ -47,7 +47,10 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
   private nets: Net[] = []
   private terminals: RoutingTerminal[] = []
   private readonly sites = new Map<RoutingTerminal, EscapeSites>()
-  private readonly escapes = new Map<RoutingTerminal, EscapedTerminal>()
+  private readonly escapes = new Map<
+    RoutingTerminal,
+    RoutingTerminal & TerminalEscape
+  >()
   private stage: RoutingStage = "count_escape_sites"
   private terminalIndex = 0
   private netIndex = 0
@@ -126,6 +129,17 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
     this.nets.sort((a, b) => a.span - b.span)
     this.copper = new BgaRoutingCopper(grid, board)
     this.search = new BgaTrackSearch(this.copper)
+    if (this.input.terminalRouting === "start_on_pad") {
+      this.terminals = this.terminals.filter((terminal) => {
+        const padLayer = getLayerIndex(terminal.point.layer, grid.layerCount)
+        const cellOwner = this.copper.wires.get(terminal.width)![terminal.cell]
+        return (
+          !grid.signalLayers.includes(padLayer) ||
+          (cellOwner !== 0 && cellOwner !== terminal.owner)
+        )
+      })
+      if (!this.terminals.length) this.stage = "route_connections"
+    }
   }
 
   override _step(): void {
@@ -142,8 +156,10 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
     if (this.pairs.length === 0) {
       const pairs = getEscapedTerminalPairs(
         {
-          terminals: net.terminals.map(
-            (terminal) => this.escapes.get(terminal)!,
+          terminals: net.terminals.map((terminal) =>
+            this.sites.has(terminal)
+              ? this.escapes.get(terminal)!
+              : { ...terminal, path: [terminal.cell] },
           ),
           pointPairs: net.pointPairs,
         },
@@ -160,13 +176,22 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
     const pair = this.pairs[this.pairIndex]!
     const { grid } = this.copper
     if (!this.search.active) {
-      // Spread the starts of successive nets over the proven inner signal layers.
-      // Both reserved through-vias can reach every one of these layers.
+      // Spread reserved through-via escapes across the inner signal layers.
+      // A track that starts on a pad uses its actual surface cell.
       const layer =
         grid.innerSignalLayers[this.netIndex % grid.innerSignalLayers.length]!
+      const layerOffset = layer * grid.layerSize
       this.search.start({
-        start: layer * grid.layerSize + pair.start.viaSite,
-        end: layer * grid.layerSize + pair.end.viaSite,
+        start:
+          pair.start.viaSite === undefined
+            ? pair.start.cell
+            : layerOffset + pair.start.viaSite,
+        end:
+          pair.end.viaSite === undefined
+            ? pair.end.cell
+            : layerOffset + pair.end.viaSite,
+        startViaSite: pair.start.viaSite,
+        endViaSite: pair.end.viaSite,
         owner: pair.start.owner,
         width: pair.start.width,
       })
