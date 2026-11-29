@@ -90,6 +90,8 @@ It also performs final whole-board DRC before accepting the result.
 | `signalLayers`                                                                        | Permitted layer indices, including at least one inner signal layer. |
 | `pointPairs`                                                                          | Original two-terminal branches spanning each net.                   |
 
+Set `terminalRouting` to `"start_on_pad"` to start routing on the pad’s signal layer. Pads on other layers still need a reserved via. The default, `"reserve_vias"`, prepares a through-via for each terminal.
+
 Coordinates are board-world points in millimetres: +X right, +Y up, right-handed
 with +Z above. Layer indices increase from top (`0`) to bottom (`layerCount - 1`);
 they are distinct from physical Z coordinates. See the [input/output types](lib/bga-escape-routing/types.ts).
