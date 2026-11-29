@@ -158,6 +158,11 @@ export class BgaRoutingCopper {
 
   markRoute(route: BgaTrace["route"], owner: number): void {
     for (const [index, point] of route.entries()) {
+      if (point.route_type !== "via" && point.route_type !== "wire") {
+        throw new Error(
+          "BGA fixed copper must consist of wire and via segments",
+        )
+      }
       if (point.route_type === "via") {
         const padDiameter = point.via_diameter ?? this.via.padDiameter
         const holeDiameter = point.via_hole_diameter ?? this.via.holeDiameter
@@ -180,43 +185,56 @@ export class BgaRoutingCopper {
               (holeDiameter + this.via.holeDiameter) / 2 + holeClearance,
             ) + geometryTolerance,
         })
-      } else if (point.route_type === "wire") {
-        const end = route[index + 1]
-        if (end?.route_type !== "wire" || point.layer !== end.layer) continue
-        const dx = end.x - point.x
-        const dy = end.y - point.y
-        const squaredLength = dx * dx + dy * dy
-        const width = Math.max(point.width, end.width)
-        this.mark({
-          owner,
-          bounds: {
-            minX: Math.min(point.x, end.x),
-            maxX: Math.max(point.x, end.x),
-            minY: Math.min(point.y, end.y),
-            maxY: Math.max(point.y, end.y),
-          },
-          layers: [getLayerIndex(point.layer, this.grid.layerCount)],
-          distance: (x, y) => {
-            const projection = (x - point.x) * dx + (y - point.y) * dy
-            const ratio = squaredLength
+      }
+      const next = route[index + 1]
+      if (!next) continue
+      let wireLayer: string | undefined
+      let wireWidth = 0
+      if (point.route_type === "wire" && next.route_type === "wire") {
+        if (point.layer !== next.layer) continue
+        wireLayer = point.layer
+        wireWidth = Math.max(point.width, next.width)
+      } else if (point.route_type === "wire" && next.route_type === "via") {
+        if (point.x === next.x && point.y === next.y) continue
+        if (point.layer !== next.from_layer && point.layer !== next.to_layer)
+          continue
+        wireLayer = point.layer
+        wireWidth = point.width
+      } else if (point.route_type === "via" && next.route_type === "wire") {
+        if (point.x === next.x && point.y === next.y) continue
+        if (next.layer !== point.from_layer && next.layer !== point.to_layer)
+          continue
+        wireLayer = next.layer
+        wireWidth = next.width
+      } else {
+        continue
+      }
+      const dx = next.x - point.x
+      const dy = next.y - point.y
+      const squaredLength = dx * dx + dy * dy
+      this.mark({
+        owner,
+        bounds: {
+          minX: Math.min(point.x, next.x),
+          maxX: Math.max(point.x, next.x),
+          minY: Math.min(point.y, next.y),
+          maxY: Math.max(point.y, next.y),
+        },
+        layers: [getLayerIndex(wireLayer, this.grid.layerCount)],
+        distance: (x, y) => {
+          const projection = (x - point.x) * dx + (y - point.y) * dy
+          const ratio =
+            squaredLength > 0
               ? Math.max(0, Math.min(1, projection / squaredLength))
               : 0
-            return Math.hypot(
-              x - point.x - ratio * dx,
-              y - point.y - ratio * dy,
-            )
-          },
-          wireClearance: width / 2 + this.clearance,
-          viaClearance:
-            (width + this.via.padDiameter) / 2 +
-            this.clearance +
-            geometryTolerance,
-        })
-      } else {
-        throw new Error(
-          "BGA fixed copper must consist of wire and via segments",
-        )
-      }
+          return Math.hypot(x - point.x - ratio * dx, y - point.y - ratio * dy)
+        },
+        wireClearance: wireWidth / 2 + this.clearance,
+        viaClearance:
+          (wireWidth + this.via.padDiameter) / 2 +
+          this.clearance +
+          geometryTolerance,
+      })
     }
   }
 
