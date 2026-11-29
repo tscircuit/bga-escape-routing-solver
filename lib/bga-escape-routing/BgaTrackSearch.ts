@@ -5,6 +5,8 @@ import type { BgaRoutingCopper } from "./BgaRoutingCopper"
 type TrackEndpoints = {
   start: number
   end: number
+  startViaSite?: number
+  endViaSite?: number
   owner: number
   width: number
 }
@@ -113,7 +115,8 @@ export class BgaTrackSearch {
       // may use its own barrel even when additional drilling here is forbidden.
       const site = cell % grid.layerSize
       const terminalVia =
-        site === start % grid.layerSize || site === end % grid.layerSize
+        site === this.endpoints.startViaSite ||
+        site === this.endpoints.endViaSite
       if (!terminalVia && !this.copper.canPlaceVia(site, owner)) continue
       for (const layer of grid.signalLayers) {
         if (layer === z) continue
