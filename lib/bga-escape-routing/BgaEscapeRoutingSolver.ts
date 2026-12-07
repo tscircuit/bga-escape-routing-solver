@@ -56,6 +56,7 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
   failure?: RoutingFailure
   private search!: BgaTrackSearch
   private readonly routes: BgaTrace[] = []
+  private blockedNets: Net[] = []
   private readonly promotedNets = new Set<Net>()
 
   constructor(private readonly input: BgaEscapeRoutingSolverInput) {
@@ -138,7 +139,8 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
     }
     const net = this.nets[this.netIndex]
     if (!net) {
-      this.solved = true
+      if (this.blockedNets.length > 0) this.restartWithBlockedNetsFirst()
+      else this.solved = true
       return
     }
     if (this.pairs.length === 0) {
@@ -174,8 +176,16 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
       })
     }
     this.search.step()
-    if (this.search.failure === "no_path" && this.restartWithNetFirst(net))
+    // Only copper of nets routed earlier in this pass can be taken back.
+    const hasEarlierRoutes = this.routes.length > this.pairIndex
+    if (
+      this.search.failure === "no_path" &&
+      hasEarlierRoutes &&
+      !this.promotedNets.has(net)
+    ) {
+      this.setBlockedNetAside(net)
       return
+    }
     if (this.search.failure) {
       this.failure = this.search.failure
       this.failed = true
@@ -207,14 +217,28 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
   }
 
   /** Shorter nets route first and may close every path of a longer net. That
-   * net is then routed first on copper holding only the fixed board and the
-   * reserved escapes, and the others follow it again. Each net is promoted
-   * once, so the restarts end; a promoted net that finds no path fails. */
-  private restartWithNetFirst(net: Net): boolean {
-    if (this.netIndex === 0 || this.promotedNets.has(net)) return false
-    this.promotedNets.add(net)
-    this.nets.splice(this.netIndex, 1)
-    this.nets.unshift(net)
+   * net waits while the pass routes the remaining nets. The branches it routed
+   * in this pass were not yet marked on the copper. */
+  private setBlockedNetAside(net: Net): void {
+    this.blockedNets.push(net)
+    this.routes.length -= this.pairIndex
+    this.pairIndex = 0
+    this.pairs = []
+    this.netIndex++
+    this.updateRoutingStats()
+  }
+
+  /** Routes again with the nets blocked in this pass first, on copper holding
+   * only the fixed board and the reserved escapes. Each net is promoted once,
+   * so the restarts end; a promoted net that finds no path fails. */
+  private restartWithBlockedNetsFirst(): void {
+    const blockedNets = this.blockedNets
+    for (const net of blockedNets) this.promotedNets.add(net)
+    this.nets = [
+      ...blockedNets,
+      ...this.nets.filter((net) => !blockedNets.includes(net)),
+    ]
+    this.blockedNets = []
     this.copper.markBoard()
     for (const escape of this.escapes.values()) {
       this.copper.markRoute(
@@ -224,10 +248,7 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
     }
     this.routes.length = 0
     this.netIndex = 0
-    this.pairIndex = 0
-    this.pairs = []
     this.updateRoutingStats()
-    return true
   }
 
   private planNextTerminal(): void {
