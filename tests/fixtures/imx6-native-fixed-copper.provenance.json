@@ -1,0 +1,13 @@
+{
+  "benchmark": "ShiboSoftwareDev/core-ddr-benchmark",
+  "benchmarkCommit": "bb46b37e6e72a4adb182bd81de5620f6b4aaf312",
+  "coreCommit": "fcd8a2ac8b4dfa2a29bd20abb48ca8540599ce35",
+  "busCommit": "b33dce213c6ac7568e1a455fcb0a925c194618de",
+  "captureRun": "https://github.com/tscircuit/core/actions/runs/49122868098",
+  "phase": "REMAINING; original MST pad terminals before mesh routing",
+  "sha256": "7e2ae6a214ca3cf6107c2d1d6e6ef931e72760ed2715160a285c70e6a927a6ac",
+  "fixedTraces": 52,
+  "connections": 11,
+  "pointPairs": 14,
+  "note": "Actual native constructor, unchanged pad geometry, copper, layers and clearance. No generated obstacle traces."
+}
