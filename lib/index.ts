@@ -1,4 +1,5 @@
 export { BgaEscapeRoutingSolver } from "./bga-escape-routing/BgaEscapeRoutingSolver"
+export { hasLocalThroughViaEscapes } from "./bga-escape-routing/hasLocalThroughViaEscapes"
 export { cellsPerBallPitch } from "./bga-escape-routing/BgaRoutingGrid"
 export type {
   BgaConnection,

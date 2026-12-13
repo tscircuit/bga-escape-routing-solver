@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import type { BgaRoutingBoard } from "lib"
-import { BgaEscapeRoutingSolver } from "lib"
+import { BgaEscapeRoutingSolver, hasLocalThroughViaEscapes } from "lib"
 
 test("explains an unreachable terminal outside the board-edge routing margin", () => {
   const board: BgaRoutingBoard = {
@@ -23,12 +23,14 @@ test("explains an unreachable terminal outside the board-edge routing margin", (
       },
     ],
   }
-  const solver = new BgaEscapeRoutingSolver({
+  const input = {
     board,
     pointPairs: board.connections,
     signalLayers: [0, 1, 2, 3],
     bga: { center: { x: 0, y: 0 }, pitch: 0.8 },
-  })
+  }
+  expect(hasLocalThroughViaEscapes(input)).toBe(false)
+  const solver = new BgaEscapeRoutingSolver(input)
   solver.solve()
 
   expect(solver.failure).toBe("terminal_outside_grid")

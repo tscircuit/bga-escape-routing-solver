@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { BgaEscapeRoutingSolver } from "lib"
+import { BgaEscapeRoutingSolver, hasLocalThroughViaEscapes } from "lib"
 import type { BgaRoutingBoard } from "lib"
 
 test("requires a real via site for every terminal before publishing routes", () => {
@@ -32,12 +32,14 @@ test("requires a real via site for every terminal before publishing routes", () 
       },
     ],
   }
-  const solver = new BgaEscapeRoutingSolver({
+  const input = {
     board,
     pointPairs: board.connections,
     signalLayers: [0, 1, 2, 3],
     bga: { center: { x: 0, y: 0 }, pitch: 0.8 },
-  })
+  }
+  expect(hasLocalThroughViaEscapes(input)).toBe(false)
+  const solver = new BgaEscapeRoutingSolver(input)
   solver.solve()
 
   expect(solver.solved).toBe(false)

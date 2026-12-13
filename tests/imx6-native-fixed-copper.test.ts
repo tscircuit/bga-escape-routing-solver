@@ -3,7 +3,11 @@ import { readFileSync } from "node:fs"
 import { gunzipSync } from "node:zlib"
 import "bun-match-svg"
 import { getSvgFromGraphicsObject } from "graphics-debug"
-import { BgaEscapeRoutingSolver, type BgaEscapeRoutingSolverInput } from "lib"
+import {
+  BgaEscapeRoutingSolver,
+  hasLocalThroughViaEscapes,
+  type BgaEscapeRoutingSolverInput,
+} from "lib"
 
 const input = JSON.parse(
   gunzipSync(
@@ -16,6 +20,7 @@ const input = JSON.parse(
 // Captured after the coupled bus stage; provenance accompanies the fixture.
 test("shows the remaining i.MX6 branches beside fixed native data copper", async (): Promise<void> => {
   const original = structuredClone(input)
+  expect(hasLocalThroughViaEscapes(input)).toBe(true)
   const solver = new BgaEscapeRoutingSolver(input)
   solver.solve()
   expect(solver.error).toBeNull()
