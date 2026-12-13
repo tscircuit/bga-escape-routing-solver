@@ -39,6 +39,14 @@ test("reuses an exact same-net barrel while preserving drill and foreign-copper 
     false,
   )
   via.via_diameter = input.board.via.padDiameter
+  via.layers = ["top", "inner1"]
+  expect(new BgaRoutingCopper(grid, input.board).canPlaceVia(site, 1)).toBe(
+    false,
+  )
+  via.layers = ["top", "bottom"]
+  expect(new BgaRoutingCopper(grid, input.board).canPlaceVia(site, 1)).toBe(
+    true,
+  )
   via.x = 0.01
   expect(new BgaRoutingCopper(grid, input.board).canPlaceVia(site, 1)).toBe(
     false,
