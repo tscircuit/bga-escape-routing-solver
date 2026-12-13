@@ -91,10 +91,10 @@ export class BgaRoutingCopper {
       if (owner === undefined) continue
       for (const point of trace.route) {
         if (point.route_type !== "via") continue
-        const layers = point.layers ?? [point.from_layer, point.to_layer]
         if (
-          !layers.includes("top") ||
-          !layers.includes("bottom") ||
+          (point.layers !== undefined &&
+            (!point.layers.includes("top") ||
+              !point.layers.includes("bottom"))) ||
           Math.abs(
             (point.via_diameter ?? this.via.padDiameter) - this.via.padDiameter,
           ) > geometryTolerance ||

@@ -34,6 +34,11 @@ test("reuses an exact same-net barrel while preserving drill and foreign-copper 
   expect(copper.canPlaceVia(site, 1)).toBe(true)
   const via = input.board.fixedTraces.at(-1)!.route.at(-1)!
   if (via.route_type !== "via") throw Error("Expected a via")
+  // Route transition layers do not shorten the manufactured through barrel.
+  via.to_layer = "inner1"
+  expect(new BgaRoutingCopper(grid, input.board).canPlaceVia(site, 1)).toBe(
+    true,
+  )
   via.via_diameter = 0.2
   expect(new BgaRoutingCopper(grid, input.board).canPlaceVia(site, 1)).toBe(
     false,

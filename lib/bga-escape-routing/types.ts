@@ -33,6 +33,7 @@ export type BgaVia = BoardPoint & {
   route_type: "via"
   from_layer: string
   to_layer: string
+  /** Physical barrel span; omitted keeps the board router's through-via default. */
   layers?: string[]
   via_diameter?: number
   via_hole_diameter?: number
