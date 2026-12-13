@@ -18,6 +18,8 @@ test("shows the remaining i.MX6 branches beside fixed native data copper", async
   const original = structuredClone(input)
   const solver = new BgaEscapeRoutingSolver(input)
   solver.solve()
+  expect(solver.error).toBeNull()
+  expect(solver.getOutput()).toHaveLength(14)
   expect(input).toEqual(original)
   await expect(
     getSvgFromGraphicsObject(solver.visualize(), { backgroundColor: "white" }),

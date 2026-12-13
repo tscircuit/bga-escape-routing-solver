@@ -19,7 +19,7 @@ export type EscapeSites = {
   escape?: TerminalEscape
 }
 
-/** Count nearby via sites before reserving the most constrained pads first. */
+/** Find reachable via sites before reserving the most constrained pads first. */
 export function findTerminalEscape(
   { terminal, countSites }: EscapeSearch,
   copper: BgaRoutingCopper,
@@ -36,12 +36,11 @@ export function findTerminalEscape(
   frontier.push({ cell: origin, cost: 0 }, 0)
   let count = 0
   let distance = Infinity
-  // Search up to three pitches along the surface. A long excursion is a routing
-  // problem in its own right and does not qualify as a local pad escape.
-  const maxSteps = 3 * cellsPerBallPitch
   while (frontier.length > 0) {
     const { cell, cost } = frontier.pop()!
     if (cost !== costs.get(cell)) continue
+    // Keep nearby sites preferred; continue farther only when none exists.
+    if (cost > 3 * cellsPerBallPitch && count > 0) break
     if (copper.canPlaceVia(cell % grid.layerSize, terminal.owner)) {
       count++
       distance = Math.min(distance, cost)
@@ -69,8 +68,7 @@ export function findTerminalEscape(
       const owner = wireMask[neighbor]
       if (owner !== 0 && owner !== terminal.owner) continue
       const nextCost = cost + (dx && dy ? Math.SQRT2 : 1)
-      if (nextCost > maxSteps || nextCost >= (costs.get(neighbor) ?? Infinity))
-        continue
+      if (nextCost >= (costs.get(neighbor) ?? Infinity)) continue
       costs.set(neighbor, nextCost)
       parents.set(neighbor, cell)
       // Equal-cost candidates use board X, then board Y, independent of heap order.
