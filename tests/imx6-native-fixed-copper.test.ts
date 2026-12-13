@@ -13,11 +13,13 @@ const input = JSON.parse(
   ).toString("utf8"),
 ) as BgaEscapeRoutingSolverInput
 
-// Native remaining phase from core-ddr-benchmark@831c08fb, without geometry changes.
+// Captured after the coupled bus stage; provenance accompanies the fixture.
 test("shows the remaining i.MX6 branches beside fixed native data copper", async (): Promise<void> => {
   const original = structuredClone(input)
   const solver = new BgaEscapeRoutingSolver(input)
   solver.solve()
+  expect(solver.failed).toBe(true)
+  expect(solver.failure).toBe("no_via_site")
   expect(input).toEqual(original)
   await expect(
     getSvgFromGraphicsObject(solver.visualize(), { backgroundColor: "white" }),
