@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { BgaEscapeRoutingSolver } from "lib"
+import { BgaEscapeRoutingSolver, hasLocalThroughViaEscapes } from "lib"
 import type { BgaRoutingBoard } from "lib"
 
 test("bounds the grid allocation across routing layers and trace widths", () => {
@@ -22,12 +22,14 @@ test("bounds the grid allocation across routing layers and trace widths", () => 
       },
     ],
   }
-  const solver = new BgaEscapeRoutingSolver({
+  const input = {
     board,
     pointPairs: board.connections,
     signalLayers: [0, 2, 4, 5, 7],
     bga: { center: { x: 0, y: 0 }, pitch: 0.4 },
-  })
+  }
+  expect(hasLocalThroughViaEscapes(input)).toBe(false)
+  const solver = new BgaEscapeRoutingSolver(input)
   solver.solve()
 
   expect(solver.failure).toBe("grid_budget")

@@ -18,15 +18,18 @@ type CopperPrimitive = {
 }
 const foreignCopper = -1
 const geometryTolerance = 1e-8
+type ViaSiteId = number
 
 /** Occupancy is shared by nets until two distinct owners cover the same cell. */
 export class BgaRoutingCopper {
   readonly wires = new Map<number, Int32Array>()
-  readonly viaKeepout: Uint8Array
+  /** Zero is clear, a positive owner can reuse its exact barrel, -1 is blocked. */
+  readonly viaKeepout: Int32Array
   readonly viaPadOwners: Int32Array
   readonly via: BgaRoutingBoard["via"]
   readonly clearance: number
   private readonly layers: number[]
+  private readonly existingViaOwners = new Map<ViaSiteId, number>()
   private readonly ownerByConnectivityKey = new Map<
     BgaConnectivityKey,
     number
@@ -40,7 +43,13 @@ export class BgaRoutingCopper {
     this.clearance = board.traceClearance
     this.layers = Array.from({ length: grid.layerCount }, (_, layer) => layer)
     for (const [index, connection] of board.connections.entries()) {
-      this.ownerByConnectivityKey.set(connection.name, index + 1)
+      for (const id of [
+        connection.name,
+        connection.source_trace_id,
+        connection.rootConnectionName,
+        ...(connection.__rootConnectionNames ?? []),
+      ])
+        if (id !== undefined) this.ownerByConnectivityKey.set(id, index + 1)
       for (const point of connection.pointsToConnect) {
         if (point.pointId)
           this.ownerByConnectivityKey.set(point.pointId, index + 1)
@@ -51,7 +60,7 @@ export class BgaRoutingCopper {
       if (!this.wires.has(width))
         this.wires.set(width, new Int32Array(grid.cellCount))
     }
-    this.viaKeepout = new Uint8Array(grid.layerSize)
+    this.viaKeepout = new Int32Array(grid.layerSize)
     this.viaPadOwners = new Int32Array(grid.layerSize)
     this.markBoard()
   }
@@ -62,6 +71,7 @@ export class BgaRoutingCopper {
     for (const mask of this.wires.values()) mask.fill(0)
     this.viaKeepout.fill(0)
     this.viaPadOwners.fill(0)
+    this.existingViaOwners.clear()
     for (const obstacle of this.board.obstacles) {
       const owner = obstacle.connectedTo
         .map((connectivityKey) =>
@@ -69,9 +79,40 @@ export class BgaRoutingCopper {
         )
         .find((owner) => owner !== undefined)
       this.markObstacle(obstacle, owner ?? foreignCopper)
+      if (owner === undefined) continue
+      for (const id of obstacle.connectedTo)
+        this.ownerByConnectivityKey.set(id, owner)
     }
-    for (const trace of this.board.fixedTraces)
-      this.markRoute(trace.route, foreignCopper)
+    for (const trace of this.board.fixedTraces) {
+      let owner = this.ownerByConnectivityKey.get(trace.connection_name)
+      if (owner === undefined && trace.source_trace_id)
+        owner = this.ownerByConnectivityKey.get(trace.source_trace_id)
+      this.markRoute(trace.route, owner ?? foreignCopper)
+      if (owner === undefined) continue
+      for (const point of trace.route) {
+        if (point.route_type !== "via") continue
+        if (
+          (point.layers !== undefined &&
+            (!point.layers.includes("top") ||
+              !point.layers.includes("bottom"))) ||
+          Math.abs(
+            (point.via_diameter ?? this.via.padDiameter) - this.via.padDiameter,
+          ) > geometryTolerance ||
+          Math.abs(
+            (point.via_hole_diameter ?? this.via.holeDiameter) -
+              this.via.holeDiameter,
+          ) > geometryTolerance
+        )
+          continue
+        const site = this.grid.getCell(point, 0)
+        if (site === undefined) continue
+        const center = this.grid.getPoint(site)
+        if (
+          Math.hypot(center.x - point.x, center.y - point.y) < geometryTolerance
+        )
+          this.existingViaOwners.set(site, owner)
+      }
+    }
   }
 
   private mark(primitive: CopperPrimitive): void {
@@ -115,9 +156,11 @@ export class BgaRoutingCopper {
             this.viaPadOwners[site] =
               !previous || previous === owner ? owner : foreignCopper
             if (distance < this.via.holeDiameter / 2 + geometryTolerance)
-              this.viaKeepout[site] = 1
+              this.viaKeepout[site] = foreignCopper
           } else {
-            this.viaKeepout[site] = 1
+            const previous = this.viaKeepout[site]!
+            this.viaKeepout[site] =
+              !previous || previous === owner ? owner : foreignCopper
           }
         }
         for (const wire of wireMasks) {
@@ -237,6 +280,12 @@ export class BgaRoutingCopper {
 
   canPlaceVia(site: number, owner: number): boolean {
     const padOwner = this.viaPadOwners[site]
-    return this.viaKeepout[site] === 0 && (padOwner === 0 || padOwner === owner)
+    const reuse =
+      this.existingViaOwners.get(site) === owner &&
+      this.viaKeepout[site] === owner
+    return (
+      (this.viaKeepout[site] === 0 || reuse) &&
+      (padOwner === 0 || padOwner === owner)
+    )
   }
 }

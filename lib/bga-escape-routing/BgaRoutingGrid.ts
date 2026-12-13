@@ -102,9 +102,7 @@ export class BgaRoutingGrid {
   fitsMemoryBudget(): boolean {
     const widthCount = new Set(this.widthByConnectionName.values()).size
     const wireBytes = this.cellCount * widthCount * Int32Array.BYTES_PER_ELEMENT
-    const viaBytes =
-      this.layerSize *
-      (Uint8Array.BYTES_PER_ELEMENT + Int32Array.BYTES_PER_ELEMENT)
+    const viaBytes = this.layerSize * (Int32Array.BYTES_PER_ELEMENT * 2)
     const searchBytes =
       this.cellCount *
       (Float64Array.BYTES_PER_ELEMENT +
