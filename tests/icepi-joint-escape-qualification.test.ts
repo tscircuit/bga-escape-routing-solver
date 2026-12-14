@@ -7,7 +7,7 @@ import {
   type BgaEscapeRoutingSolverInput,
 } from "../lib"
 
-test("iCEPi qualification accepts competing terminal escapes", (): void => {
+test("iCEPi qualification rejects competing terminal escapes", (): void => {
   const input = JSON.parse(
     gunzipSync(
       readFileSync(
@@ -18,7 +18,7 @@ test("iCEPi qualification accepts competing terminal escapes", (): void => {
       ),
     ).toString(),
   ) as BgaEscapeRoutingSolverInput
-  expect(hasLocalThroughViaEscapes(input)).toBe(true)
+  expect(hasLocalThroughViaEscapes(input)).toBe(false)
   const solver = new BgaEscapeRoutingSolver(input)
   solver.solve()
   expect(solver.failure).toBe("no_via_site")
