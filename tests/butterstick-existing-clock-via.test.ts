@@ -9,7 +9,7 @@ import {
   type BgaEscapeRoutingSolverInput,
 } from "../lib"
 
-test("ButterStick cannot reach its existing clock via", async (): Promise<void> => {
+test("ButterStick reaches existing barrels without moving its coupled buses", async (): Promise<void> => {
   const input = JSON.parse(
     gunzipSync(
       readFileSync(
@@ -21,12 +21,14 @@ test("ButterStick cannot reach its existing clock via", async (): Promise<void> 
     ).toString(),
   ) as BgaEscapeRoutingSolverInput
   const original = structuredClone(input)
-  expect(hasLocalThroughViaEscapes(input)).toBe(false)
+  expect(hasLocalThroughViaEscapes(input)).toBe(true)
   const solver = new BgaEscapeRoutingSolver(input)
+  solver.solve()
+  expect(solver.error).toBeNull()
+  expect(solver.solved).toBe(true)
+  expect(solver.getOutput()).toHaveLength(6)
+  expect(input).toEqual(original)
   await expect(
     getSvgFromGraphicsObject(solver.visualize(), { backgroundColor: "white" }),
   ).toMatchSvgSnapshot(import.meta.path)
-  solver.solve()
-  expect(solver.failure).toBe("no_via_site")
-  expect(input).toEqual(original)
 })

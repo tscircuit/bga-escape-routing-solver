@@ -63,6 +63,7 @@ export interface BgaRoutingBoard {
   layerCount: number
   minTraceWidth: number
   minBoardEdgeClearance?: number
+  minPadEdgeToPadEdgeClearance?: number
   minViaHoleEdgeToViaHoleEdgeClearance?: number
   traceClearance: number
   viaToPadClearance: number

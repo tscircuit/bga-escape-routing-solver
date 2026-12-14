@@ -234,7 +234,8 @@ export class BgaRoutingCopper {
           wireClearance: padDiameter / 2 + this.clearance,
           viaClearance:
             Math.max(
-              (padDiameter + this.via.padDiameter) / 2 + this.clearance,
+              (padDiameter + this.via.padDiameter) / 2 +
+                (this.board.minPadEdgeToPadEdgeClearance ?? this.clearance),
               (holeDiameter + this.via.holeDiameter) / 2 + holeClearance,
             ) + geometryTolerance,
         })
@@ -276,6 +277,14 @@ export class BgaRoutingCopper {
         )
       }
     }
+  }
+
+  getReusableViaSites(owner: number): Set<ViaSiteId> {
+    const sites = new Set<ViaSiteId>()
+    for (const [site, viaOwner] of this.existingViaOwners) {
+      if (viaOwner === owner && this.canPlaceVia(site, owner)) sites.add(site)
+    }
+    return sites
   }
 
   canPlaceVia(site: number, owner: number): boolean {

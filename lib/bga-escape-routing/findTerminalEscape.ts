@@ -36,13 +36,17 @@ export function findTerminalEscape(
   frontier.push({ cell: origin, cost: 0 }, 0)
   let count = 0
   let distance = Infinity
-  // Search up to three pitches along the surface. A long excursion is a routing
-  // problem in its own right and does not qualify as a local pad escape.
+  // Keep newly placed vias local; an existing owned barrel may need a longer approach.
   const maxSteps = 3 * cellsPerBallPitch
+  const ownedViaSites = copper.getReusableViaSites(terminal.owner)
   while (frontier.length > 0) {
     const { cell, cost } = frontier.pop()!
     if (cost !== costs.get(cell)) continue
-    if (copper.canPlaceVia(cell % grid.layerSize, terminal.owner)) {
+    const viaSite = cell % grid.layerSize
+    if (
+      (cost <= maxSteps || ownedViaSites.has(viaSite)) &&
+      copper.canPlaceVia(viaSite, terminal.owner)
+    ) {
       count++
       distance = Math.min(distance, cost)
       if (!countSites) {
@@ -69,7 +73,10 @@ export function findTerminalEscape(
       const owner = wireMask[neighbor]
       if (owner !== 0 && owner !== terminal.owner) continue
       const nextCost = cost + (dx && dy ? Math.SQRT2 : 1)
-      if (nextCost > maxSteps || nextCost >= (costs.get(neighbor) ?? Infinity))
+      if (
+        (nextCost > maxSteps && ownedViaSites.size === 0) ||
+        nextCost >= (costs.get(neighbor) ?? Infinity)
+      )
         continue
       costs.set(neighbor, nextCost)
       parents.set(neighbor, cell)
