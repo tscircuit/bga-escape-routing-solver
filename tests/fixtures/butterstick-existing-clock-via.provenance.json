@@ -1,0 +1,12 @@
+{
+  "benchmarkCommit": "e22756083cfd84d481a53583a2ad4e5bfceb9e6a",
+  "busCommit": "0745bc706569a69cbc68932fbeb6217fa2c758c2",
+  "fanoutCommit": "12414dfa7272d6ac24fdde4b664f9cf4340848bc",
+  "captureRun": "https://github.com/tscircuit/core/actions/runs/49213079378",
+  "capture": "Actual remaining-stage input and BGA constructor after the original carrier ranking. The adapter now forwards the existing declared 0.1mm pad-edge spacing instead of dropping it.",
+  "sha256": "29d2cb54978bf2833d309716d1d024b0116895193db3421903020a1c3b28d9b1",
+  "fixedTraces": 98,
+  "connections": 5,
+  "pointPairs": 6,
+  "note": "Original pads, nets, native fixed copper, signal layers, widths and rules. No rescaled geometry or trace obstacles."
+}
