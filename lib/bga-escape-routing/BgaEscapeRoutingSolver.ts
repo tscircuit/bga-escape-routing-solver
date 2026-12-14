@@ -72,6 +72,14 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
     }
   }
 
+  /** Reserve all terminal escapes before selecting this routing strategy. */
+  prepareEscapes(): boolean {
+    while (!this.failed && this.stage !== "route_connections") {
+      this.step()
+    }
+    return !this.failed
+  }
+
   override _setup(): void {
     const { board } = this.input
     const grid = new BgaRoutingGrid(this.input)
