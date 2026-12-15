@@ -37,7 +37,9 @@ type RoutingFailure =
   | "no_path"
   | "frontier_limit"
 type RoutingStage =
-  "count_escape_sites" | "reserve_escapes" | "route_connections"
+  | "count_escape_sites"
+  | "reserve_escapes"
+  | "route_connections"
 
 /** Plan narrow BGA surface escapes before the interconnect competes for through-via sites. */
 export class BgaEscapeRoutingSolver extends BaseSolver {
