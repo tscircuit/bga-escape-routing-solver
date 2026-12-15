@@ -156,6 +156,7 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
             (terminal) => this.escapes.get(terminal)!,
           ),
           pointPairs: net.pointPairs,
+          fixedTraces: this.input.board.fixedTraces,
         },
         this.copper.grid,
       )
