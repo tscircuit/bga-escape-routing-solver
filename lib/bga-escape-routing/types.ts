@@ -44,6 +44,7 @@ export interface BgaTrace {
   pcb_trace_id: string
   connection_name: BgaConnectionName
   source_trace_id?: string
+  connectsTo?: BgaTerminalId[]
   route: (BgaWire | BgaVia)[]
 }
 

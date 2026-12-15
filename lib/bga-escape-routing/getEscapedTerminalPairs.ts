@@ -1,18 +1,46 @@
-import type { BgaConnection, BgaConnectionName, BgaTerminalId } from "./types"
+import type {
+  BgaConnection,
+  BgaConnectionName,
+  BgaTerminalId,
+  BgaTrace,
+} from "./types"
 import type { BgaRoutingGrid } from "./BgaRoutingGrid"
 import type { EscapedTerminal, TerminalPair } from "./getEscapedTraceRoute"
 
 type PairingInput = {
   terminals: EscapedTerminal[]
   pointPairs: BgaConnection[]
+  fixedTraces?: readonly BgaTrace[]
+}
+
+/** Supplied copper joins physical terminals before any new branch is routed. */
+function getFixedTerminalGroups(
+  traces: readonly BgaTrace[],
+): Map<BgaTerminalId, Set<BgaTerminalId>> {
+  const groups = new Map<BgaTerminalId, Set<BgaTerminalId>>()
+  for (const trace of traces) {
+    const connected = new Set<BgaTerminalId>()
+    for (const id of [trace.pcb_trace_id, ...(trace.connectsTo ?? [])]) {
+      connected.add(id)
+      for (const other of groups.get(id) ?? []) connected.add(other)
+    }
+    for (const id of connected) groups.set(id, connected)
+  }
+  return groups
 }
 
 /** Orient the given point pairs away from their first terminal, shortest available branch first. */
 export function getEscapedTerminalPairs(
-  { terminals, pointPairs }: PairingInput,
+  { terminals, pointPairs, fixedTraces = [] }: PairingInput,
   grid: BgaRoutingGrid,
 ): TerminalPair[] | undefined {
-  if (!terminals.length || pointPairs.length !== terminals.length - 1) return
+  const fixedGroups = getFixedTerminalGroups(fixedTraces)
+  const components = new Set(
+    terminals.map(
+      (terminal) => fixedGroups.get(terminal.terminalId) ?? terminal.terminalId,
+    ),
+  )
+  if (!terminals.length || pointPairs.length !== components.size - 1) return
   const connectionNameByTerminalPair = new Map<
     BgaTerminalId,
     Map<BgaTerminalId, BgaConnectionName>
@@ -29,7 +57,14 @@ export function getEscapedTerminalPairs(
     connectionNameByTerminalPair.get(start)!.set(end, pair.name)
     connectionNameByTerminalPair.get(end)!.set(start, pair.name)
   }
-  const routed = new Set([terminals[0]!])
+  const firstTerminal = terminals[0]!
+  const initialGroup = fixedGroups.get(firstTerminal.terminalId)
+  const routed = new Set(
+    terminals.filter(
+      (terminal) =>
+        terminal === firstTerminal || initialGroup?.has(terminal.terminalId),
+    ),
+  )
   const branches: TerminalPair[] = []
   while (routed.size < terminals.length) {
     let shortest = Infinity
@@ -51,7 +86,10 @@ export function getEscapedTerminalPairs(
     }
     if (!next) return
     branches.push(next)
-    routed.add(next.end)
+    const joinedGroup = fixedGroups.get(next.end.terminalId)
+    for (const terminal of terminals)
+      if (terminal === next.end || joinedGroup?.has(terminal.terminalId))
+        routed.add(terminal)
   }
   return branches
 }
