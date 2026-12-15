@@ -37,9 +37,7 @@ type RoutingFailure =
   | "no_path"
   | "frontier_limit"
 type RoutingStage =
-  | "count_escape_sites"
-  | "reserve_escapes"
-  | "route_connections"
+  "count_escape_sites" | "reserve_escapes" | "route_connections"
 
 /** Plan narrow BGA surface escapes before the interconnect competes for through-via sites. */
 export class BgaEscapeRoutingSolver extends BaseSolver {
@@ -59,6 +57,8 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
   failure?: RoutingFailure
   private search!: BgaTrackSearch
   private readonly routes: BgaTrace[] = []
+  private blockedNets: Net[] = []
+  private readonly promotedNets = new Set<Net>()
 
   constructor(private readonly input: BgaEscapeRoutingSolverInput) {
     super()
@@ -71,7 +71,16 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
       countedTerminals: this.sites.size,
       reservedEscapes: this.escapes.size,
       routedPointPairs: this.routes.length,
+      promotedNets: this.promotedNets.size,
     }
+  }
+
+  /** Reserve all terminal escapes before selecting this routing strategy. */
+  prepareEscapes(): boolean {
+    while (!this.failed && this.stage !== "route_connections") {
+      this.step()
+    }
+    return !this.failed
   }
 
   override _setup(): void {
@@ -150,7 +159,8 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
     }
     const net = this.nets[this.netIndex]
     if (!net) {
-      this.solved = true
+      if (this.blockedNets.length > 0) this.restartWithBlockedNetsFirst()
+      else this.solved = true
       return
     }
     if (this.pairs.length === 0) {
@@ -197,6 +207,16 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
       })
     }
     this.search.step()
+    // Only copper of nets routed earlier in this pass can be taken back.
+    const hasEarlierRoutes = this.routes.length > this.pairIndex
+    if (
+      this.search.failure === "no_path" &&
+      hasEarlierRoutes &&
+      !this.promotedNets.has(net)
+    ) {
+      this.setBlockedNetAside(net)
+      return
+    }
     if (this.search.failure) {
       this.failure = this.search.failure
       this.failed = true
@@ -225,6 +245,41 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
     this.pairIndex = 0
     this.pairs = []
     this.netIndex++
+  }
+
+  /** Shorter nets route first and may close every path of a longer net. That
+   * net waits while the pass routes the remaining nets. The branches it routed
+   * in this pass were not yet marked on the copper. */
+  private setBlockedNetAside(net: Net): void {
+    this.blockedNets.push(net)
+    this.routes.length -= this.pairIndex
+    this.pairIndex = 0
+    this.pairs = []
+    this.netIndex++
+    this.updateRoutingStats()
+  }
+
+  /** Routes again with the nets blocked in this pass first, on copper holding
+   * only the fixed board and the reserved escapes. Each net is promoted once,
+   * so the restarts end; a promoted net that finds no path fails. */
+  private restartWithBlockedNetsFirst(): void {
+    const blockedNets = this.blockedNets
+    for (const net of blockedNets) this.promotedNets.add(net)
+    this.nets = [
+      ...blockedNets,
+      ...this.nets.filter((net) => !blockedNets.includes(net)),
+    ]
+    this.blockedNets = []
+    this.copper.markBoard()
+    for (const escape of this.escapes.values()) {
+      this.copper.markRoute(
+        getReservedEscapeRoute(escape, this.copper),
+        escape.owner,
+      )
+    }
+    this.routes.length = 0
+    this.netIndex = 0
+    this.updateRoutingStats()
   }
 
   private planNextTerminal(): void {
