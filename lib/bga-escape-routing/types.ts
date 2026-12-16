@@ -76,6 +76,8 @@ export interface BgaRoutingBoard {
 }
 
 export interface BgaEscapeRoutingSolverInput {
+  /** A coordinated caller may already own the surrounding escape plan. */
+  terminalRouting?: "reserve_vias" | "start_on_pad"
   board: BgaRoutingBoard
   bga: { center: BoardPoint; pitch: number }
   /** Layer indices increase from top (0) to bottom (layerCount - 1). */

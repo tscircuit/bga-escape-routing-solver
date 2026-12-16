@@ -143,6 +143,17 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
     this.nets.sort((a, b) => a.span - b.span)
     this.copper = new BgaRoutingCopper(grid, board)
     this.search = new BgaTrackSearch(this.copper)
+    if (this.input.terminalRouting === "start_on_pad") {
+      this.terminals = this.terminals.filter((terminal) => {
+        const padLayer = getLayerIndex(terminal.point.layer, grid.layerCount)
+        const cellOwner = this.copper.wires.get(terminal.width)![terminal.cell]
+        return (
+          !grid.signalLayers.includes(padLayer) ||
+          (cellOwner !== 0 && cellOwner !== terminal.owner)
+        )
+      })
+      if (!this.terminals.length) this.stage = "route_connections"
+    }
   }
 
   override _step(): void {
