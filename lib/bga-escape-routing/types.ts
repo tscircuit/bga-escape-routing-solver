@@ -75,13 +75,9 @@ export interface BgaRoutingBoard {
 }
 
 export interface BgaEscapeRoutingSolverInput {
-  /** Upper bound for persistent masks and the search workspace; defaults to 128 MiB. */
-  gridMemoryBudgetBytes?: number
   board: BgaRoutingBoard
   bga: { center: BoardPoint; pitch: number }
   /** Layer indices increase from top (0) to bottom (layerCount - 1). */
   signalLayers: number[]
   pointPairs: BgaConnection[]
-  /** Start the track search on permitted pad layers, or reserve a through-via at every pad (default). */
-  terminalRouting?: "reserve_vias" | "start_on_pad"
 }

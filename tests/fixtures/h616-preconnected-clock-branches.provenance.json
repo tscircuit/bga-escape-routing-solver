@@ -5,8 +5,9 @@
   "autorouter": "0.0.1179",
   "benchmarkCommit": "963e0deb3f8c915d09b42ec3e80eda45cfe86d82",
   "routingInputSha256": "7ffa63867358ae03f2a100b693a260be2999e525df98dfbf4b70dd0384c1daa1",
-  "bgaInputSha256": "1793a35e32cab5aa7bd13e40f5ca9f5d66dda580049ca64d6a360d72f4f33ac3",
   "pointPairs": 5,
   "fixedTraces": 52,
-  "note": "Physical terminals, fixed copper, board geometry, signal layers and routing rules are preserved. BGA input is the standard adapter output with the existing PR19 start_on_pad mode."
+  "note": "Physical terminals, fixed copper, board geometry, signal layers and routing rules are preserved. The obsolete terminal-routing option is removed; surface access is determined from the permitted layer and actual copper.",
+  "capturedBgaInputSha256": "1793a35e32cab5aa7bd13e40f5ca9f5d66dda580049ca64d6a360d72f4f33ac3",
+  "bgaInputSha256": "315ad658f65d7adb304e4854d65a9242f6bef591486d7b4f6af97a87065574e1"
 }

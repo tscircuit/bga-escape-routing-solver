@@ -20,7 +20,6 @@ export const gridNeighbors = [
 /** Board-world XY points in mm: +X right, +Y up, right-handed with +Z above.
  * Layer indices increase from top to bottom. */
 export class BgaRoutingGrid {
-  readonly gridMemoryBudgetBytes: number
   readonly step: number
   readonly origin: BoardPoint
   readonly columns: number
@@ -36,17 +35,7 @@ export class BgaRoutingGrid {
     board,
     bga,
     signalLayers,
-    gridMemoryBudgetBytes = 128 * 1024 * 1024,
   }: Omit<BgaEscapeRoutingSolverInput, "pointPairs">) {
-    if (
-      !Number.isSafeInteger(gridMemoryBudgetBytes) ||
-      gridMemoryBudgetBytes <= 0
-    ) {
-      throw new Error(
-        "BGA grid memory budget must be a positive integer number of bytes",
-      )
-    }
-    this.gridMemoryBudgetBytes = gridMemoryBudgetBytes
     this.signalLayers = signalLayers
     this.innerSignalLayers = signalLayers.filter(
       (z) => z > 0 && z < board.layerCount - 1,
@@ -109,7 +98,7 @@ export class BgaRoutingGrid {
     this.cellCount = this.layerCount * this.layerSize
   }
 
-  /** Persistent masks and one reusable search workspace share the declared budget. */
+  /** Persistent masks and one reusable search workspace share a 128 MiB budget. */
   fitsMemoryBudget(): boolean {
     const widthCount = new Set(this.widthByConnectionName.values()).size
     const wireBytes = this.cellCount * widthCount * Int32Array.BYTES_PER_ELEMENT
@@ -122,7 +111,7 @@ export class BgaRoutingGrid {
     return (
       this.rows > 0 &&
       this.columns > 0 &&
-      wireBytes + viaBytes + searchBytes <= this.gridMemoryBudgetBytes
+      wireBytes + viaBytes + searchBytes <= 128 * 1024 * 1024
     )
   }
 

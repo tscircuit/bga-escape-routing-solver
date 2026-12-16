@@ -138,17 +138,6 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
     this.nets.sort((a, b) => a.span - b.span)
     this.copper = new BgaRoutingCopper(grid, board)
     this.search = new BgaTrackSearch(this.copper)
-    if (this.input.terminalRouting === "start_on_pad") {
-      this.terminals = this.terminals.filter((terminal) => {
-        const padLayer = getLayerIndex(terminal.point.layer, grid.layerCount)
-        const cellOwner = this.copper.wires.get(terminal.width)![terminal.cell]
-        return (
-          !grid.signalLayers.includes(padLayer) ||
-          (cellOwner !== 0 && cellOwner !== terminal.owner)
-        )
-      })
-      if (!this.terminals.length) this.stage = "route_connections"
-    }
   }
 
   override _step(): void {
@@ -287,13 +276,23 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
     const terminal = this.terminals[this.terminalIndex]!
     const countSites = this.stage === "count_escape_sites"
     const sites = findTerminalEscape({ terminal, countSites }, this.copper)
-    if (!sites.count) {
+    const { grid } = this.copper
+    const padLayer = getLayerIndex(terminal.point.layer, grid.layerCount)
+    const cellOwner = this.copper.wires.get(terminal.width)![terminal.cell]
+    const canStartOnPad =
+      grid.signalLayers.includes(padLayer) &&
+      (cellOwner === 0 || cellOwner === terminal.owner)
+    if (!sites.count && !canStartOnPad) {
       this.failure = "no_via_site"
       this.error = `No clear through-via escape for ${terminal.terminalId}`
       this.failed = true
       return
     }
-    if (countSites) {
+    if (!sites.count) {
+      // A clear pad on a permitted signal layer is already a routing start.
+      // It needs no drill when the manufactured copper blocks local via sites.
+      this.sites.delete(terminal)
+    } else if (countSites) {
       this.sites.set(terminal, sites)
     } else {
       const escaped = { ...terminal, ...sites.escape! }
@@ -307,6 +306,11 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
     if (this.terminalIndex < this.terminals.length) return
     this.terminalIndex = 0
     if (countSites) {
+      this.terminals = this.terminals.filter((pad) => this.sites.has(pad))
+      if (!this.terminals.length) {
+        this.stage = "route_connections"
+        return
+      }
       this.terminals.sort((a, b) => {
         const first = this.sites.get(a)!
         const second = this.sites.get(b)!

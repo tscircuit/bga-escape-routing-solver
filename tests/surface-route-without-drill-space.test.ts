@@ -23,7 +23,6 @@ test("shows the top-layer connection above an occupied inner layer", async (): P
   const solver = new BgaEscapeRoutingSolver({
     ...twoPadEscape,
     board,
-    terminalRouting: "start_on_pad",
   })
   solver.solve()
 
