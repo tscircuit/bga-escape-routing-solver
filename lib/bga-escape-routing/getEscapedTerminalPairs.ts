@@ -9,7 +9,8 @@ import type { EscapedTerminal, TerminalPair } from "./getEscapedTraceRoute"
 
 type PairingInput = {
   terminals: EscapedTerminal[]
-  pointPairs: BgaConnection[]
+  pointPairs?: BgaConnection[]
+  connectionName?: BgaConnectionName
   fixedTraces?: readonly BgaTrace[]
 }
 
@@ -29,9 +30,14 @@ function getFixedTerminalGroups(
   return groups
 }
 
-/** Orient the given point pairs away from their first terminal, shortest available branch first. */
+/** Build an outward tree, retaining supplied pair edges when present. */
 export function getEscapedTerminalPairs(
-  { terminals, pointPairs, fixedTraces = [] }: PairingInput,
+  {
+    terminals,
+    pointPairs,
+    fixedTraces = [],
+    connectionName: netName,
+  }: PairingInput,
   grid: BgaRoutingGrid,
 ): TerminalPair[] | undefined {
   const fixedGroups = getFixedTerminalGroups(fixedTraces)
@@ -40,12 +46,16 @@ export function getEscapedTerminalPairs(
       (terminal) => fixedGroups.get(terminal.terminalId) ?? terminal.terminalId,
     ),
   )
-  if (!terminals.length || pointPairs.length !== components.size - 1) return
+  if (
+    !terminals.length ||
+    (pointPairs && pointPairs.length !== components.size - 1)
+  )
+    return
   const connectionNameByTerminalPair = new Map<
     BgaTerminalId,
     Map<BgaTerminalId, BgaConnectionName>
   >()
-  for (const pair of pointPairs) {
+  for (const pair of pointPairs ?? []) {
     const [first, second] = pair.pointsToConnect
     const start = first?.pcb_port_id ?? first?.pointId
     const end = second?.pcb_port_id ?? second?.pointId
@@ -73,9 +83,11 @@ export function getEscapedTerminalPairs(
       const first = grid.getPoint(start.viaSite ?? start.cell)
       for (const end of terminals) {
         if (routed.has(end)) continue
-        const connectionName = connectionNameByTerminalPair
-          .get(start.terminalId)
-          ?.get(end.terminalId)
+        let connectionName = netName
+        if (pointPairs)
+          connectionName = connectionNameByTerminalPair
+            .get(start.terminalId)
+            ?.get(end.terminalId)
         if (!connectionName) continue
         const last = grid.getPoint(end.viaSite ?? end.cell)
         const distance = Math.hypot(first.x - last.x, first.y - last.y)

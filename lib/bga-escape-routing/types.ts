@@ -67,6 +67,7 @@ export interface BgaRoutingBoard {
   minPadEdgeToPadEdgeClearance?: number
   minViaHoleEdgeToViaHoleEdgeClearance?: number
   traceClearance: number
+  minTraceToHoleEdgeClearance?: number
   viaToPadClearance: number
   via: { padDiameter: number; holeDiameter: number }
   obstacles: BgaRoutingPad[]
