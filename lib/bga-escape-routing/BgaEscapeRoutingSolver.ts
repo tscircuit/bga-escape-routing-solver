@@ -12,6 +12,7 @@ import { BgaRoutingGrid } from "./BgaRoutingGrid"
 import { BgaTrackSearch } from "./BgaTrackSearch"
 import {
   findTerminalEscape,
+  hasSurfaceRoutingAccess,
   type RoutingTerminal,
   type EscapeSites,
   type TerminalEscape,
@@ -281,7 +282,8 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
     const cellOwner = this.copper.wires.get(terminal.width)![terminal.cell]
     const canStartOnPad =
       grid.signalLayers.includes(padLayer) &&
-      (cellOwner === 0 || cellOwner === terminal.owner)
+      (cellOwner === 0 || cellOwner === terminal.owner) &&
+      (sites.count > 0 || hasSurfaceRoutingAccess(terminal, this.copper))
     if (!sites.count && !canStartOnPad) {
       this.failure = "no_via_site"
       this.error = `No clear through-via escape for ${terminal.terminalId}`
@@ -306,6 +308,20 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
     if (this.terminalIndex < this.terminals.length) return
     this.terminalIndex = 0
     if (countSites) {
+      // Via reservations are a joint plan. If any pad needs surface access,
+      // keep every permitted surface open instead of fencing it with the
+      // other pads' provisional barrels.
+      if (this.sites.size < this.terminals.length) {
+        for (const pad of this.terminals) {
+          const layer = getLayerIndex(pad.point.layer, grid.layerCount)
+          const owner = this.copper.wires.get(pad.width)![pad.cell]
+          if (
+            grid.signalLayers.includes(layer) &&
+            (owner === 0 || owner === pad.owner)
+          )
+            this.sites.delete(pad)
+        }
+      }
       this.terminals = this.terminals.filter((pad) => this.sites.has(pad))
       if (!this.terminals.length) {
         this.stage = "route_connections"

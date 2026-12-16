@@ -22,6 +22,6 @@ test("iCEPi qualification rejects competing terminal escapes", (): void => {
   const solver = new BgaEscapeRoutingSolver(input)
   solver.solve()
   expect(solver.solved).toBe(false)
-  expect(solver.failure).toBe("no_path")
+  expect(solver.failure).toBe("no_via_site")
   expect(() => solver.getOutput()).toThrow()
 })
