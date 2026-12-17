@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import { BgaEscapeRoutingSolver, hasLocalThroughViaEscapes } from "lib"
 import type { BgaRoutingBoard } from "lib"
 
-test("requires a real via site for every terminal before publishing routes", () => {
+test("requires a real via site when terminal surfaces are not permitted", () => {
   const board: BgaRoutingBoard = {
     bounds: { minX: -1, maxX: 1, minY: -1, maxY: 1 },
     minBoardEdgeClearance: 0.2,
@@ -35,7 +35,7 @@ test("requires a real via site for every terminal before publishing routes", () 
   const input = {
     board,
     pointPairs: board.connections,
-    signalLayers: [0, 1, 2, 3],
+    signalLayers: [1, 2],
     bga: { center: { x: 0, y: 0 }, pitch: 0.8 },
   }
   expect(hasLocalThroughViaEscapes(input)).toBe(false)
@@ -46,4 +46,17 @@ test("requires a real via site for every terminal before publishing routes", () 
   expect(solver.failure).toBe("no_via_site")
   expect(solver.error).toContain("cpu_clock")
   expect(() => solver.getOutput()).toThrow()
+  const surfaceSolver = new BgaEscapeRoutingSolver({
+    ...input,
+    signalLayers: [0, 1, 2, 3],
+  })
+  surfaceSolver.solve()
+  expect(surfaceSolver.solved).toBe(true)
+  expect(
+    surfaceSolver
+      .getOutput()
+      .flatMap((trace) =>
+        trace.route.filter((point) => point.route_type === "via"),
+      ),
+  ).toHaveLength(0)
 })

@@ -87,3 +87,48 @@ export function findTerminalEscape(
   }
   return { count, distance }
 }
+
+/** Prove a same-layer grid continuation to another terminal or a legal barrel.
+ * Grid sites follow board-world XY in mm (+X right, +Y up); the layer is fixed.
+ */
+export function hasSurfaceRoutingAccess(
+  terminal: RoutingTerminal,
+  copper: BgaRoutingCopper,
+): boolean {
+  const { grid } = copper
+  const layerOffset = terminal.cell - (terminal.cell % grid.layerSize)
+  const layer = layerOffset / grid.layerSize
+  const wireMask = copper.wires.get(terminal.width)!
+  const surfaceTargets = new Set(
+    copper.board.connections[terminal.owner - 1]!.pointsToConnect.filter(
+      (point) =>
+        point.layer === terminal.point.layer &&
+        (point.pcb_port_id ?? point.pointId) !== terminal.terminalId,
+    ).map((point) => grid.getCell(point, layer)! % grid.layerSize),
+  )
+  const pending = [terminal.cell % grid.layerSize]
+  const visited = new Uint8Array(grid.layerSize)
+  visited[pending[0]!] = 1
+  for (let index = 0; index < pending.length; index++) {
+    const site = pending[index]!
+    if (surfaceTargets.has(site) || copper.canPlaceVia(site, terminal.owner))
+      return true
+    const column = site % grid.columns
+    const row = Math.floor(site / grid.columns)
+    for (const [dx, dy] of gridNeighbors) {
+      if (
+        column + dx < 0 ||
+        column + dx >= grid.columns ||
+        row + dy < 0 ||
+        row + dy >= grid.rows
+      )
+        continue
+      const neighbor = site + dx + dy * grid.columns
+      if (visited[neighbor]) continue
+      visited[neighbor] = 1
+      const owner = wireMask[layerOffset + neighbor]!
+      if (owner === 0 || owner === terminal.owner) pending.push(neighbor)
+    }
+  }
+  return false
+}

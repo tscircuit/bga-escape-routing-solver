@@ -19,5 +19,8 @@ export function hasLocalThroughViaEscapes(
     }
   }
   if (terminalIds.size === 0) return false
-  return new BgaEscapeRoutingSolver(input).prepareEscapes()
+  const solver = new BgaEscapeRoutingSolver(input)
+  return (
+    solver.prepareEscapes() && solver.stats.reservedEscapes === terminalIds.size
+  )
 }

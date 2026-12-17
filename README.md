@@ -90,6 +90,8 @@ It also performs final whole-board DRC before accepting the result.
 | `signalLayers`                                                                        | Permitted layer indices, including at least one inner signal layer. |
 | `pointPairs`                                                                          | Original two-terminal branches spanning each net.                   |
 
+Terminals reserve through-via escapes where space permits. A clear pad on a permitted signal layer can start its track directly when existing copper blocks local drilling. Pads on other layers still require a legal reserved escape.
+
 Coordinates are board-world points in millimetres: +X right, +Y up, right-handed
 with +Z above. Layer indices increase from top (`0`) to bottom (`layerCount - 1`);
 they are distinct from physical Z coordinates. See the [input/output types](lib/bga-escape-routing/types.ts).
