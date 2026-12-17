@@ -24,9 +24,13 @@ import {
   type TerminalPair,
 } from "./getEscapedTraceRoute"
 
+type BgaRoutingInput = Omit<BgaEscapeRoutingSolverInput, "pointPairs"> & {
+  pointPairs?: BgaConnection[]
+}
+
 type Net = {
   connection: BgaConnection
-  pointPairs: BgaConnection[]
+  pointPairs?: BgaConnection[]
   terminals: RoutingTerminal[]
   span: number
 }
@@ -61,7 +65,7 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
   private blockedNets: Net[] = []
   private readonly promotedNets = new Set<Net>()
 
-  constructor(private readonly input: BgaEscapeRoutingSolverInput) {
+  constructor(private readonly input: BgaRoutingInput) {
     super()
     this.updateRoutingStats()
   }
@@ -127,7 +131,7 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
           cell,
         })
       }
-      const pointPairs = this.input.pointPairs.filter(
+      const pointPairs = this.input.pointPairs?.filter(
         (pair) =>
           pair.name === connection.name ||
           pair.rootConnectionName === connection.name ||
@@ -139,6 +143,17 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
     this.nets.sort((a, b) => a.span - b.span)
     this.copper = new BgaRoutingCopper(grid, board)
     this.search = new BgaTrackSearch(this.copper)
+    if (this.input.terminalRouting === "start_on_pad") {
+      this.terminals = this.terminals.filter((terminal) => {
+        const padLayer = getLayerIndex(terminal.point.layer, grid.layerCount)
+        const cellOwner = this.copper.wires.get(terminal.width)![terminal.cell]
+        return (
+          !grid.signalLayers.includes(padLayer) ||
+          (cellOwner !== 0 && cellOwner !== terminal.owner)
+        )
+      })
+      if (!this.terminals.length) this.stage = "route_connections"
+    }
   }
 
   override _step(): void {
@@ -162,14 +177,20 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
               : { ...terminal, path: [terminal.cell] },
           ),
           pointPairs: net.pointPairs,
+          connectionName: net.connection.name,
           fixedTraces: this.input.board.fixedTraces,
         },
         this.copper.grid,
       )
-      if (!pairs?.length) {
+      if (!pairs) {
         this.failure = "incomplete_point_pairs"
         this.failed = true
         this.error = `Point pairs do not span all BGA terminals for ${net.connection.name}`
+        return
+      }
+      if (!pairs.length) {
+        this.netIndex++
+        this.updateRoutingStats()
         return
       }
       this.pairs = pairs
@@ -220,6 +241,7 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
       type: "pcb_trace" as const,
       pcb_trace_id: `bga_${net.connection.name}_${this.pairIndex}`,
       connection_name: pair.connectionName,
+      connectsTo: [pair.start.terminalId, pair.end.terminalId],
       source_trace_id: net.connection.source_trace_id ?? net.connection.name,
       route: getEscapedTraceRoute(
         { ...pair, path: this.search.path },
@@ -346,13 +368,19 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
     return this.routes
   }
 
-  override getConstructorParams(): [BgaEscapeRoutingSolverInput] {
+  override getConstructorParams(): [BgaRoutingInput] {
     return [this.input]
   }
 
   computeProgress(): number {
     if (this.solved) return 1
-    const total = 2 * this.terminals.length + this.input.pointPairs.length
+    const total =
+      2 * this.terminals.length +
+      (this.input.pointPairs?.length ??
+        this.input.board.connections.reduce(
+          (total, connection) => total + connection.pointsToConnect.length - 1,
+          0,
+        ))
     return total
       ? (this.sites.size + this.escapes.size + this.routes.length) / total
       : 0

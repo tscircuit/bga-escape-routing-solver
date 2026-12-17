@@ -231,7 +231,10 @@ export class BgaRoutingCopper {
           },
           distance: (x, y) => Math.hypot(x - point.x, y - point.y),
           layers: this.layers,
-          wireClearance: padDiameter / 2 + this.clearance,
+          wireClearance: Math.max(
+            padDiameter / 2 + this.clearance,
+            holeDiameter / 2 + (this.board.minTraceToHoleEdgeClearance ?? 0),
+          ),
           viaClearance:
             Math.max(
               (padDiameter + this.via.padDiameter) / 2 +
