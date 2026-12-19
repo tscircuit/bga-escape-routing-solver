@@ -7,17 +7,22 @@ import type {
 import type { BgaRoutingGrid } from "./BgaRoutingGrid"
 import type { EscapedTerminal, TerminalPair } from "./getEscapedTraceRoute"
 
+export type FixedTerminalGroups = ReadonlyMap<
+  BgaTerminalId,
+  ReadonlySet<BgaTerminalId>
+>
+
 type PairingInput = {
   terminals: EscapedTerminal[]
   pointPairs?: BgaConnection[]
   connectionName?: BgaConnectionName
-  fixedTraces?: readonly BgaTrace[]
+  fixedGroups: FixedTerminalGroups
 }
 
 /** Supplied copper joins physical terminals before any new branch is routed. */
-function getFixedTerminalGroups(
+export function getFixedTerminalGroups(
   traces: readonly BgaTrace[],
-): Map<BgaTerminalId, Set<BgaTerminalId>> {
+): FixedTerminalGroups {
   const groups = new Map<BgaTerminalId, Set<BgaTerminalId>>()
   for (const trace of traces) {
     const connected = new Set<BgaTerminalId>()
@@ -32,15 +37,9 @@ function getFixedTerminalGroups(
 
 /** Build an outward tree, retaining supplied pair edges when present. */
 export function getEscapedTerminalPairs(
-  {
-    terminals,
-    pointPairs,
-    fixedTraces = [],
-    connectionName: netName,
-  }: PairingInput,
+  { terminals, pointPairs, fixedGroups, connectionName: netName }: PairingInput,
   grid: BgaRoutingGrid,
 ): TerminalPair[] | undefined {
-  const fixedGroups = getFixedTerminalGroups(fixedTraces)
   const components = new Set(
     terminals.map(
       (terminal) => fixedGroups.get(terminal.terminalId) ?? terminal.terminalId,

@@ -3,7 +3,10 @@ import { readFileSync } from "node:fs"
 import { gunzipSync } from "node:zlib"
 import type { BgaEscapeRoutingSolverInput } from "lib"
 import { BgaRoutingGrid } from "lib/bga-escape-routing/BgaRoutingGrid"
-import { getEscapedTerminalPairs } from "lib/bga-escape-routing/getEscapedTerminalPairs"
+import {
+  getEscapedTerminalPairs,
+  getFixedTerminalGroups,
+} from "lib/bga-escape-routing/getEscapedTerminalPairs"
 import type { EscapedTerminal } from "lib/bga-escape-routing/getEscapedTraceRoute"
 
 const input = JSON.parse(
@@ -19,6 +22,7 @@ const input = JSON.parse(
 
 test("H616 needs only five branches after the supplied bus copper connects its clock pads", () => {
   const grid = new BgaRoutingGrid(input)
+  const fixedGroups = getFixedTerminalGroups(input.board.fixedTraces)
   const branches = []
   for (const [index, connection] of input.board.connections.entries()) {
     const terminals: EscapedTerminal[] = connection.pointsToConnect.map(
@@ -42,7 +46,7 @@ test("H616 needs only five branches after the supplied bus copper connects its c
         pair.__rootConnectionNames?.includes(connection.name),
     )
     const pairs = getEscapedTerminalPairs(
-      { terminals, pointPairs, fixedTraces: input.board.fixedTraces },
+      { terminals, pointPairs, fixedGroups },
       grid,
     )
     expect(pairs).toBeDefined()

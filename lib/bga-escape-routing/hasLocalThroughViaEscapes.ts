@@ -20,7 +20,11 @@ export function hasLocalThroughViaEscapes(
   }
   if (terminalIds.size === 0) return false
   const solver = new BgaEscapeRoutingSolver(input)
+
+  if (!solver.prepareEscapes()) return false
+
   return (
-    solver.prepareEscapes() && solver.stats.reservedEscapes === terminalIds.size
+    solver.stats.reservedEscapes + solver.stats.preconnectedTerminals ===
+    terminalIds.size
   )
 }
