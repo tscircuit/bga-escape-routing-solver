@@ -4,7 +4,7 @@ import type {
   BgaRoutingBoard,
   BgaTrace,
 } from "./types"
-import { getLayerIndex } from "./routingLayers"
+import { getLayerIndex, getViaBarrelLayers } from "./routingLayers"
 import type { BgaRoutingGrid } from "./BgaRoutingGrid"
 
 type CopperPrimitive = {
@@ -91,10 +91,15 @@ export class BgaRoutingCopper {
       if (owner === undefined) continue
       for (const point of trace.route) {
         if (point.route_type !== "via") continue
+        const barrelLayers = getViaBarrelLayers(
+          point.layers,
+          this.grid.layerCount,
+        )
+        const isThroughVia =
+          barrelLayers[0] === 0 &&
+          barrelLayers[barrelLayers.length - 1] === this.grid.layerCount - 1
         if (
-          (point.layers !== undefined &&
-            (!point.layers.includes("top") ||
-              !point.layers.includes("bottom"))) ||
+          !isThroughVia ||
           Math.abs(
             (point.via_diameter ?? this.via.padDiameter) - this.via.padDiameter,
           ) > geometryTolerance ||
@@ -230,7 +235,9 @@ export class BgaRoutingCopper {
             maxY: point.y,
           },
           distance: (x, y) => Math.hypot(x - point.x, y - point.y),
-          layers: this.layers,
+          layers: point.layers
+            ? getViaBarrelLayers(point.layers, this.grid.layerCount)
+            : this.layers,
           wireClearance: Math.max(
             padDiameter / 2 + this.clearance,
             holeDiameter / 2 + (this.board.minTraceToHoleEdgeClearance ?? 0),

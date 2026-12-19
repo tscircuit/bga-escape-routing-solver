@@ -1,6 +1,6 @@
 import type { Circle, GraphicsObject, Line, Rect } from "graphics-debug"
 import type { EscapeSites, RoutingTerminal } from "./findTerminalEscape"
-import { getLayerIndex } from "./routingLayers"
+import { getLayerIndex, getViaBarrelLayers } from "./routingLayers"
 import type { BgaRoutingBoard, BgaTerminalId, BgaTrace } from "./types"
 
 type LabeledRoute = { label: string; route: BgaTrace["route"]; color: string }
@@ -92,18 +92,21 @@ function appendRouteGraphics(
 ): void {
   for (const [index, point] of route.entries()) {
     if (point.route_type === "via") {
+      const layer = point.layers
+        ? "z" + getViaBarrelLayers(point.layers, board.layerCount).join(",")
+        : throughLayers
       circles.push({
         center: point,
         radius: (point.via_diameter ?? board.via.padDiameter) / 2,
         fill: color,
-        layer: throughLayers,
+        layer,
         label,
       })
       circles.push({
         center: point,
         radius: (point.via_hole_diameter ?? board.via.holeDiameter) / 2,
         fill: "white",
-        layer: throughLayers,
+        layer,
         label,
       })
       continue
