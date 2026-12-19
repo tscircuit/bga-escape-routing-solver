@@ -17,7 +17,11 @@ import {
   type EscapeSites,
   type TerminalEscape,
 } from "./findTerminalEscape"
-import { getEscapedTerminalPairs } from "./getEscapedTerminalPairs"
+import {
+  type FixedTerminalGroups,
+  getEscapedTerminalPairs,
+  getFixedTerminalGroups,
+} from "./getEscapedTerminalPairs"
 import {
   getEscapedTraceRoute,
   getReservedEscapeRoute,
@@ -47,6 +51,8 @@ type RoutingStage =
 /** Plan narrow BGA surface escapes before the interconnect competes for through-via sites. */
 export class BgaEscapeRoutingSolver extends BaseSolver {
   private copper!: BgaRoutingCopper
+  private readonly fixedGroups: FixedTerminalGroups
+  private preconnectedTerminals = 0
   private nets: Net[] = []
   private terminals: RoutingTerminal[] = []
   private readonly sites = new Map<RoutingTerminal, EscapeSites>()
@@ -67,6 +73,7 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
 
   constructor(private readonly input: BgaRoutingInput) {
     super()
+    this.fixedGroups = getFixedTerminalGroups(input.board.fixedTraces)
     this.updateRoutingStats()
   }
 
@@ -74,6 +81,7 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
     this.stats = {
       stage: this.stage,
       countedTerminals: this.sites.size,
+      preconnectedTerminals: this.preconnectedTerminals,
       reservedEscapes: this.escapes.size,
       routedPointPairs: this.routes.length,
       promotedNets: this.promotedNets.size,
@@ -138,7 +146,17 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
           pair.__rootConnectionNames?.includes(connection.name),
       )
       this.nets.push({ connection, pointPairs, terminals, span })
-      this.terminals.push(...terminals)
+
+      // Keep the net for pair validation, but do not reserve any copper
+      // when all its pads already belong to one fixed component.
+      const first = terminals[0]
+      const group = first && this.fixedGroups.get(first.terminalId)
+
+      if (group && terminals.every((pad) => group.has(pad.terminalId))) {
+        this.preconnectedTerminals += terminals.length
+      } else {
+        this.terminals.push(...terminals)
+      }
     }
     this.nets.sort((a, b) => a.span - b.span)
     this.copper = new BgaRoutingCopper(grid, board)
@@ -152,8 +170,9 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
           (cellOwner !== 0 && cellOwner !== terminal.owner)
         )
       })
-      if (!this.terminals.length) this.stage = "route_connections"
     }
+
+    if (!this.terminals.length) this.stage = "route_connections"
   }
 
   override _step(): void {
@@ -178,7 +197,7 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
           ),
           pointPairs: net.pointPairs,
           connectionName: net.connection.name,
-          fixedTraces: this.input.board.fixedTraces,
+          fixedGroups: this.fixedGroups,
         },
         this.copper.grid,
       )

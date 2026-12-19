@@ -18,14 +18,25 @@ test("a fully supplied native net needs no additional branch", (): void => {
   const { pointPairs, ...native } = twoPadEscape
   const fixedTraces = [...native.board.fixedTraces, supplied]
   const before = structuredClone(fixedTraces)
-  const solver = new BgaEscapeRoutingSolver({
-    ...native,
-    terminalRouting: "start_on_pad",
-    board: { ...native.board, fixedTraces },
-  })
-  solver.solve()
+  const board = { ...native.board, fixedTraces }
 
-  expect(solver.error).toBeNull()
-  expect(solver.getOutput()).toEqual([])
+  for (const terminalRouting of ["start_on_pad", "reserve_vias"] as const) {
+    const solver = new BgaEscapeRoutingSolver({
+      ...native,
+      terminalRouting,
+      board,
+    })
+
+    solver.solve()
+    expect(solver.error).toBeNull()
+    expect(solver.stats.reservedEscapes).toBe(0)
+    expect(solver.getOutput()).toEqual([])
+  }
+
+  // An explicit extra branch still conflicts with the supplied copper.
+  const extra = new BgaEscapeRoutingSolver({ ...native, pointPairs, board })
+
+  extra.solve()
+  expect(extra.failure).toBe("incomplete_point_pairs")
   expect(fixedTraces).toEqual(before)
 })
