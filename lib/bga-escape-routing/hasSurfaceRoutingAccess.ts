@@ -1,6 +1,6 @@
 import type { BgaRoutingCopper } from "./BgaRoutingCopper"
 import type { RoutingTerminal } from "./findTerminalEscape"
-import { reachableSurfaceSites } from "./reachableSurfaceSites"
+import { reachableSurfaceSpans } from "./reachableSurfaceSpans"
 
 /** Prove a same-layer grid continuation to another terminal or a legal barrel. */
 export function hasSurfaceRoutingAccess(
@@ -16,9 +16,11 @@ export function hasSurfaceRoutingAccess(
         (point.pcb_port_id ?? point.pointId) !== terminal.terminalId,
     ).map((point) => grid.getCell(point, layer)! % grid.layerSize),
   )
-  for (const site of reachableSurfaceSites(terminal, copper)) {
-    if (surfaceTargets.has(site) || copper.canPlaceVia(site, terminal.owner))
-      return true
+  for (const [first, last] of reachableSurfaceSpans(terminal, copper)) {
+    for (let site = first; site <= last; site++) {
+      if (surfaceTargets.has(site) || copper.canPlaceVia(site, terminal.owner))
+        return true
+    }
   }
   return false
 }

@@ -2,7 +2,7 @@ import FlatQueue from "flatqueue"
 import type { BgaConnectionPoint, BgaTerminalId } from "./types"
 import { cellsPerBallPitch, gridNeighbors } from "./BgaRoutingGrid"
 import type { BgaRoutingCopper } from "./BgaRoutingCopper"
-import { reachableSurfaceSites } from "./reachableSurfaceSites"
+import { reachableSurfaceSpans } from "./reachableSurfaceSpans"
 
 export type RoutingTerminal = {
   point: BgaConnectionPoint & { layer: string }
@@ -50,10 +50,13 @@ export function findTerminalEscape(
     // matters for the remaining same-net barrels.
     if (cost > maxSteps && count > 0) {
       if (remainingViaSites.size === 0) break
-      for (const site of reachableSurfaceSites(terminal, copper)) {
-        if (!remainingViaSites.delete(site)) continue
-        count++
-        if (remainingViaSites.size === 0 || count === maxEscapeSites) break
+      for (const [first, last] of reachableSurfaceSpans(terminal, copper)) {
+        for (let site = first; site <= last; site++) {
+          if (!remainingViaSites.delete(site)) continue
+          count++
+          if (count === maxEscapeSites) return { count, distance }
+        }
+        if (remainingViaSites.size === 0) break
       }
       break
     }
