@@ -12,11 +12,11 @@ import { BgaRoutingGrid } from "./BgaRoutingGrid"
 import { BgaTrackSearch } from "./BgaTrackSearch"
 import {
   findTerminalEscape,
-  hasSurfaceRoutingAccess,
   type RoutingTerminal,
   type EscapeSites,
   type TerminalEscape,
 } from "./findTerminalEscape"
+import { hasSurfaceRoutingAccess } from "./hasSurfaceRoutingAccess"
 import { getEscapedTerminalPairs } from "./getEscapedTerminalPairs"
 import {
   getEscapedTraceRoute,
