@@ -245,28 +245,26 @@ export class BgaRoutingCopper {
       } else if (point.route_type === "wire") {
         const end = route[index + 1]
         if (end?.route_type !== "wire" || point.layer !== end.layer) continue
-        const dx = end.x - point.x
-        const dy = end.y - point.y
+        const { x: startX, y: startY } = point
+        const dx = end.x - startX
+        const dy = end.y - startY
         const squaredLength = dx * dx + dy * dy
         const width = Math.max(point.width, end.width)
         this.mark({
           owner,
           bounds: {
-            minX: Math.min(point.x, end.x),
-            maxX: Math.max(point.x, end.x),
-            minY: Math.min(point.y, end.y),
-            maxY: Math.max(point.y, end.y),
+            minX: Math.min(startX, end.x),
+            maxX: Math.max(startX, end.x),
+            minY: Math.min(startY, end.y),
+            maxY: Math.max(startY, end.y),
           },
           layers: [getLayerIndex(point.layer, this.grid.layerCount)],
           distance: (x, y) => {
-            const projection = (x - point.x) * dx + (y - point.y) * dy
+            const projection = (x - startX) * dx + (y - startY) * dy
             const ratio = squaredLength
               ? Math.max(0, Math.min(1, projection / squaredLength))
               : 0
-            return Math.hypot(
-              x - point.x - ratio * dx,
-              y - point.y - ratio * dy,
-            )
+            return Math.hypot(x - startX - ratio * dx, y - startY - ratio * dy)
           },
           wireClearance: width / 2 + this.clearance,
           viaClearance:
