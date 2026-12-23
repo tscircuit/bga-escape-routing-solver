@@ -1,6 +1,6 @@
 import type { BgaRoutingCopper } from "./BgaRoutingCopper"
 import type { BgaTrackSearch } from "./BgaTrackSearch"
-import { getWireLength } from "./getWireLength"
+import { getRouteMetrics } from "./getRouteMetrics"
 import { getEscapedTraceRoute, type TerminalPair } from "./getEscapedTraceRoute"
 import type { BgaTrace } from "./types"
 
@@ -19,8 +19,15 @@ export function shortenTerminalEscapes(
   if (vias.length <= (sameLayer ? 0 : 1)) return
 
   const { grid } = copper
+  // Try the approach to a fixed barrel first. Sharing a newly reserved
+  // site instead would still leave the fixed barrel on the board.
+  const pads = sameLayer ? [start] : [start, end]
+  const reusable = copper.getReusableViaSites(start.owner)
+  const preferFixed = reusable.has(start.viaSite) !== reusable.has(end.viaSite)
+  if (preferFixed && reusable.has(start.viaSite)) pads.reverse()
   let best = trace.route
-  for (const pad of sameLayer ? [start] : [start, end]) {
+  let metrics = getRouteMetrics(best)
+  for (const pad of pads) {
     const layer = Math.floor(pad.cell / grid.layerSize)
     const targetSite = pad === start ? end.viaSite : start.viaSite
     // The trunk can already leave a reservation unused.
@@ -37,13 +44,24 @@ export function shortenTerminalEscapes(
     const candidate = getEscapedTraceRoute(
       {
         ...pair,
-        start: pad === start ? { ...start, path: [start.cell] } : start,
-        end: sameLayer || pad === end ? { ...end, path: [end.cell] } : end,
+        start:
+          pad === start
+            ? { ...start, viaSite: undefined, path: [start.cell] }
+            : start,
+        end:
+          sameLayer || pad === end
+            ? { ...end, viaSite: undefined, path: [end.cell] }
+            : end,
         path: pad === start ? path : path.toReversed(),
       },
       copper,
     )
-    if (getWireLength(candidate) <= getWireLength(best)) best = candidate
+    const next = getRouteMetrics(candidate)
+    if (next.length > metrics.length + 1e-9 || next.bends > metrics.bends)
+      continue
+    best = candidate
+    metrics = next
+    if (preferFixed && reusable.has(targetSite)) break
   }
   if (best === trace.route) return
   trace.route = best

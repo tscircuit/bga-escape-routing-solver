@@ -94,7 +94,13 @@ export class BgaTrackSearch {
     const planarDistance =
       Math.max(dx, dy) + (Math.SQRT2 - 1) * Math.min(dx, dy)
     // Weighted octile A* favors progress across open routing layers.
-    this.frontier.push(cell, cost + 1.125 * planarDistance)
+    // On short surface approaches prefer continuing straight by one grid
+    // step in the queue. Keep the actual distance for the escape radius.
+    const turn =
+      this.endpoints.surfaceOnly &&
+      from !== this.endpoints.start &&
+      cell - from !== from - this.parents[from]!
+    this.frontier.push(cell, cost + 1.125 * planarDistance + (turn ? 1 : 0))
   }
 
   /** Yield between batches so a long A* search can be cancelled or visualized. */
