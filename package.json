@@ -24,6 +24,7 @@
   "dependencies": {
     "@tscircuit/math-utils": "0.0.39",
     "@tscircuit/solver-utils": "^0.0.23",
+    "transformation-matrix": "3.1.0",
     "flatqueue": "3.1.0"
   },
   "peerDependencies": {
