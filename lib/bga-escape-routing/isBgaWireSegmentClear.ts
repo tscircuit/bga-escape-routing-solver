@@ -1,3 +1,4 @@
+import { hasWireClearance } from "./hasWireClearance"
 import type { BgaRoutingCopper } from "./BgaRoutingCopper"
 import { getLayerIndex } from "./routingLayers"
 import type { BgaWire } from "./types"
@@ -5,8 +6,9 @@ import type { BgaWire } from "./types"
 /** The two middle legs run between interior grid points, in board-world mm. */
 export function isBgaWireSegmentClear(
   { from, to, owner }: { from: BgaWire; to: BgaWire; owner: number },
-  { grid, wires }: BgaRoutingCopper,
+  copper: BgaRoutingCopper,
 ): boolean {
+  const { grid, wires } = copper
   const z = getLayerIndex(from.layer, grid.layerCount)
   const first = grid.getCell(from, z)
   const last = grid.getCell(to, z)
@@ -20,5 +22,5 @@ export function isBgaWireSegmentClear(
   for (let cell = first; cell !== last; cell += stride) {
     if (mask[cell] !== 0 && mask[cell] !== owner) return false
   }
-  return true
+  return hasWireClearance({ route: [from, to], owner }, copper)
 }
