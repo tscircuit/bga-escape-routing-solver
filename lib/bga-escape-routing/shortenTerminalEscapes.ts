@@ -1,5 +1,6 @@
 import type { BgaRoutingCopper } from "./BgaRoutingCopper"
 import type { BgaTrackSearch } from "./BgaTrackSearch"
+import { hasWireClearance } from "./hasWireClearance"
 import { getRouteMetrics } from "./getRouteMetrics"
 import { getEscapedTraceRoute, type TerminalPair } from "./getEscapedTraceRoute"
 import type { BgaTrace } from "./types"
@@ -58,6 +59,8 @@ export function shortenTerminalEscapes(
     )
     const next = getRouteMetrics(candidate)
     if (next.length > metrics.length + 1e-9 || next.bends > metrics.bends)
+      continue
+    if (!hasWireClearance({ route: candidate, owner: start.owner }, copper))
       continue
     best = candidate
     metrics = next

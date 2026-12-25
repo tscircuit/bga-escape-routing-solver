@@ -1,15 +1,21 @@
+import {
+  pointToSegmentDistance,
+  segmentToSegmentMinDistance,
+} from "@tscircuit/math-utils"
+import { getPadGeometry } from "./getPadGeometry"
 import type {
   BgaConnectivityKey,
-  BgaRoutingPad,
+  BoardPoint,
   BgaRoutingBoard,
   BgaTrace,
 } from "./types"
 import { getLayerIndex } from "./routingLayers"
 import type { BgaRoutingGrid } from "./BgaRoutingGrid"
 
-type CopperPrimitive = {
+export type CopperPrimitive = {
   bounds: BgaRoutingBoard["bounds"]
   distance: (x: number, y: number) => number
+  segmentDistance: (a: BoardPoint, b: BoardPoint) => number
   layers: number[]
   wireClearance: number
   viaClearance: number
@@ -17,11 +23,12 @@ type CopperPrimitive = {
   owner: number
 }
 const foreignCopper = -1
-const geometryTolerance = 1e-8
+export const geometryTolerance = 1e-8
 type ViaSiteId = number
 
 /** Occupancy is shared by nets until two distinct owners cover the same cell. */
 export class BgaRoutingCopper {
+  readonly primitivesByLayer: CopperPrimitive[][]
   readonly wires = new Map<number, Int32Array>()
   /** Zero is clear, a positive owner can reuse its exact barrel, -1 is blocked. */
   readonly viaKeepout: Int32Array
@@ -41,6 +48,7 @@ export class BgaRoutingCopper {
   ) {
     this.via = board.via
     this.clearance = board.traceClearance
+    this.primitivesByLayer = Array.from({ length: grid.layerCount }, () => [])
     this.layers = Array.from({ length: grid.layerCount }, (_, layer) => layer)
     for (const [index, connection] of board.connections.entries()) {
       for (const id of [
@@ -68,6 +76,7 @@ export class BgaRoutingCopper {
   /** Clear all routed copper and mark the board's pads and fixed traces again
    * in the same buffers. */
   markBoard(): void {
+    for (const layer of this.primitivesByLayer) layer.length = 0
     for (const mask of this.wires.values()) mask.fill(0)
     this.viaKeepout.fill(0)
     this.viaPadOwners.fill(0)
@@ -78,7 +87,19 @@ export class BgaRoutingCopper {
           this.ownerByConnectivityKey.get(connectivityKey),
         )
         .find((owner) => owner !== undefined)
-      this.markObstacle(obstacle, owner ?? foreignCopper)
+      this.mark({
+        ...getPadGeometry(obstacle),
+        owner: owner ?? foreignCopper,
+        layers: obstacle.layers.map((layer) =>
+          getLayerIndex(layer, this.grid.layerCount),
+        ),
+        wireClearance: this.clearance,
+        viaClearance:
+          this.via.padDiameter / 2 +
+          this.board.viaToPadClearance +
+          geometryTolerance,
+        pad: true,
+      })
       if (owner === undefined) continue
       for (const id of obstacle.connectedTo)
         this.ownerByConnectivityKey.set(id, owner)
@@ -116,6 +137,8 @@ export class BgaRoutingCopper {
   }
 
   private mark(primitive: CopperPrimitive): void {
+    for (const layer of primitive.layers)
+      this.primitivesByLayer[layer]!.push(primitive)
     const { bounds, owner } = primitive
     const { columns, rows, origin, step, layerSize } = this.grid
     // Leave a small numerical margin on the routing grid, including inside pad channels.
@@ -176,44 +199,6 @@ export class BgaRoutingCopper {
     }
   }
 
-  private markObstacle(obstacle: BgaRoutingPad, owner: number): void {
-    const { center, width, height } = obstacle
-    const halfWidth = width / 2
-    const halfHeight = height / 2
-    const radians = ((obstacle.ccwRotationDegrees ?? 0) * Math.PI) / 180
-    const cos = Math.cos(radians)
-    const sin = Math.sin(radians)
-    const extentX = Math.abs(cos) * halfWidth + Math.abs(sin) * halfHeight
-    const extentY = Math.abs(sin) * halfWidth + Math.abs(cos) * halfHeight
-    this.mark({
-      owner,
-      bounds: {
-        minX: center.x - extentX,
-        maxX: center.x + extentX,
-        minY: center.y - extentY,
-        maxY: center.y + extentY,
-      },
-      layers: obstacle.layers.map((layer) =>
-        getLayerIndex(layer, this.grid.layerCount),
-      ),
-      distance: (x, y) => {
-        const dx = x - center.x
-        const dy = y - center.y
-        if (obstacle.shape === "circle") return Math.hypot(dx, dy) - halfWidth
-        return Math.hypot(
-          Math.max(0, Math.abs(cos * dx + sin * dy) - halfWidth),
-          Math.max(0, Math.abs(cos * dy - sin * dx) - halfHeight),
-        )
-      },
-      wireClearance: this.clearance,
-      viaClearance:
-        this.via.padDiameter / 2 +
-        this.board.viaToPadClearance +
-        geometryTolerance,
-      pad: true,
-    })
-  }
-
   markRoute(route: BgaTrace["route"], owner: number): void {
     for (const [index, point] of route.entries()) {
       if (point.route_type === "via") {
@@ -230,6 +215,7 @@ export class BgaRoutingCopper {
             maxY: point.y,
           },
           distance: (x, y) => Math.hypot(x - point.x, y - point.y),
+          segmentDistance: (a, b) => pointToSegmentDistance(point, a, b),
           layers: this.layers,
           wireClearance: Math.max(
             padDiameter / 2 + this.clearance,
@@ -266,6 +252,8 @@ export class BgaRoutingCopper {
               : 0
             return Math.hypot(x - startX - ratio * dx, y - startY - ratio * dy)
           },
+          segmentDistance: (a, b) =>
+            segmentToSegmentMinDistance(a, b, point, end),
           wireClearance: width / 2 + this.clearance,
           viaClearance:
             (width + this.via.padDiameter) / 2 +
