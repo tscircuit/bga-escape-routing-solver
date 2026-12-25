@@ -1,7 +1,16 @@
 import {
+  getBoundFromCenteredRect,
+  getBoundsFromPoints,
+  pointToBoundsDistance,
   pointToSegmentDistance,
   segmentToBoundsMinDistance,
 } from "@tscircuit/math-utils"
+import {
+  applyToPoint,
+  applyToPoints,
+  inverse,
+  rotateDEG,
+} from "transformation-matrix"
 import type { CopperPrimitive } from "./BgaRoutingCopper"
 import type { BgaRoutingPad } from "./types"
 
@@ -9,52 +18,47 @@ import type { BgaRoutingPad } from "./types"
 export function getPadGeometry(
   pad: BgaRoutingPad,
 ): Pick<CopperPrimitive, "bounds" | "distance" | "segmentDistance"> {
-  const { center, width, height } = pad
-  const halfWidth = width / 2
-  const halfHeight = height / 2
-  const radians = ((pad.ccwRotationDegrees ?? 0) * Math.PI) / 180
-  const cos = Math.cos(radians)
-  const sin = Math.sin(radians)
-  const extentX =
-    pad.shape === "circle"
-      ? halfWidth
-      : Math.abs(cos) * halfWidth + Math.abs(sin) * halfHeight
-  const extentY =
-    pad.shape === "circle"
-      ? halfWidth
-      : Math.abs(cos) * halfHeight + Math.abs(sin) * halfWidth
-  const bounds = {
-    minX: center.x - extentX,
-    maxX: center.x + extentX,
-    minY: center.y - extentY,
-    maxY: center.y + extentY,
+  const { center, width, ccwRotationDegrees } = pad
+  if (pad.shape === "circle") {
+    const radius = width / 2
+    return {
+      bounds: getBoundFromCenteredRect({ center, width, height: width }),
+      distance: (x, y) => Math.hypot(x - center.x, y - center.y) - radius,
+      segmentDistance: (a, b) => pointToSegmentDistance(center, a, b) - radius,
+    }
   }
+
+  const padBounds = getBoundFromCenteredRect(pad)
+  if (!ccwRotationDegrees) {
+    return {
+      bounds: padBounds,
+      distance: (x, y) => pointToBoundsDistance({ x, y }, padBounds),
+      segmentDistance: (a, b) => segmentToBoundsMinDistance(a, b, padBounds),
+    }
+  }
+
+  // Rotate about the pad center so the unrotated bounds stay in board mm.
+  const padToBoardTransform = rotateDEG(ccwRotationDegrees, center.x, center.y)
+  const boardToPadTransform = inverse(padToBoardTransform)
+  const { minX, minY, maxX, maxY } = padBounds
+  const corners = applyToPoints(padToBoardTransform, [
+    { x: minX, y: minY },
+    { x: maxX, y: minY },
+    { x: maxX, y: maxY },
+    { x: minX, y: maxY },
+  ])
   return {
-    bounds,
-    distance: (x, y) => {
-      const dx = x - center.x
-      const dy = y - center.y
-      if (pad.shape === "circle") return Math.hypot(dx, dy) - halfWidth
-      return Math.hypot(
-        Math.max(0, Math.abs(cos * dx + sin * dy) - halfWidth),
-        Math.max(0, Math.abs(cos * dy - sin * dx) - halfHeight),
-      )
-    },
-    segmentDistance: (a, b) => {
-      if (pad.shape === "circle")
-        return pointToSegmentDistance(center, a, b) - halfWidth
-      if (!radians) return segmentToBoundsMinDistance(a, b, bounds)
-      // Rotate the segment into the pad's local axes, centered at the origin.
-      const [start, end] = [a, b].map(({ x, y }) => ({
-        x: cos * (x - center.x) + sin * (y - center.y),
-        y: cos * (y - center.y) - sin * (x - center.x),
-      }))
-      return segmentToBoundsMinDistance(start!, end!, {
-        minX: -halfWidth,
-        maxX: halfWidth,
-        minY: -halfHeight,
-        maxY: halfHeight,
-      })
-    },
+    bounds: getBoundsFromPoints(corners)!,
+    distance: (x, y) =>
+      pointToBoundsDistance(
+        applyToPoint(boardToPadTransform, { x, y }),
+        padBounds,
+      ),
+    segmentDistance: (a, b) =>
+      segmentToBoundsMinDistance(
+        applyToPoint(boardToPadTransform, a),
+        applyToPoint(boardToPadTransform, b),
+        padBounds,
+      ),
   }
 }

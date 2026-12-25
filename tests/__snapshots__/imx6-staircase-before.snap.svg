@@ -1,0 +1,44 @@
+<svg width="720" height="260" viewBox="0 0 720 260" xmlns="http://www.w3.org/2000/svg"><rect width="100%" height="100%" fill="white"/><g><polyline data-points="-10.349999999999989,-6.249999999999993 -9.599999999999989,-6.999999999999993 -9.349999999999989,-6.999999999999993 -8.949999999999989,-7.399999999999993 -8.29999999999999,-7.399999999999993 -8.24999999999999,-7.449999999999992 -7.9499999999999895,-7.449999999999992 -7.899999999999989,-7.499999999999993 -7.599999999999989,-7.499999999999993 -7.549999999999989,-7.549999999999994 -7.249999999999989,-7.549999999999994 -7.199999999999989,-7.5999999999999925 -6.899999999999989,-7.5999999999999925 -6.849999999999989,-7.649999999999993 -6.549999999999989,-7.649999999999993 -6.499999999999989,-7.699999999999992 -6.249999999999989,-7.699999999999992 -5.749999999999989,-8.199999999999992 -3.849999999999989,-8.199999999999992 -3.599999999999989,-7.949999999999992 -3.599999999999989,-7.649999999999993 -3.9999999999999893,-7.249999999999993 -3.9999999999999893,-6.999999999999993" data-type="line" data-label="source_net_8_mst0" points="85.81395348837202,56.74418604651157 148.60465116279067,119.53488372093022 169.53488372093022,119.53488372093022 203.02325581395348,153.02325581395348 257.4418604651162,153.02325581395348 261.62790697674416,157.20930232558135 286.7441860465116,157.20930232558135 290.93023255813955,161.39534883720933 316.04651162790697,161.39534883720933 320.23255813953483,165.5813953488373 345.34883720930236,165.5813953488373 349.5348837209302,169.76744186046506 374.65116279069775,169.76744186046506 378.8372093023256,173.95348837209303 403.95348837209303,173.95348837209303 408.1395348837209,178.1395348837209 429.06976744186045,178.1395348837209 470.93023255813955,220 630.0000000000001,220 650.9302325581396,199.06976744186045 650.9302325581396,173.95348837209303 617.4418604651164,140.46511627906978 617.4418604651164,119.53488372093022" fill="none" stroke="#2157a2" stroke-linejoin="round" stroke-width="10.046511627906979"/></g><circle data-type="circle" data-label="" data-x="-3.9999999999999893" data-y="-6.999999999999993" cx="617.4418604651164" cy="119.53488372093022" r="16.744186046511633" fill="#c0690c" stroke="black" stroke-width="0.011944444444444442"/><circle data-type="circle" data-label="" data-x="-3.9999999999999893" data-y="-6.999999999999993" cx="617.4418604651164" cy="119.53488372093022" r="8.372093023255816" fill="white" stroke="black" stroke-width="0.011944444444444442"/><circle data-type="circle" data-label="" data-x="-10.349999999999989" data-y="-6.249999999999993" cx="85.81395348837202" cy="56.74418604651157" r="16.744186046511633" fill="#2157a2" stroke="black" stroke-width="0.011944444444444442"/><circle data-type="circle" data-label="" data-x="-10.349999999999989" data-y="-6.249999999999993" cx="85.81395348837202" cy="56.74418604651157" r="8.372093023255816" fill="white" stroke="black" stroke-width="0.011944444444444442"/><circle data-type="circle" data-label="" data-x="-3.9999999999999893" data-y="-6.999999999999993" cx="617.4418604651164" cy="119.53488372093022" r="16.744186046511633" fill="#2157a2" stroke="black" stroke-width="0.011944444444444442"/><circle data-type="circle" data-label="" data-x="-3.9999999999999893" data-y="-6.999999999999993" cx="617.4418604651164" cy="119.53488372093022" r="8.372093023255816" fill="white" stroke="black" stroke-width="0.011944444444444442"/><g id="crosshair" style="display: none"><line id="crosshair-h" y1="0" y2="260" stroke="#666" stroke-width="0.5"/><line id="crosshair-v" x1="0" x2="720" stroke="#666" stroke-width="0.5"/><text id="coordinates" font-family="monospace" font-size="12" fill="#666"></text></g><script><![CDATA[
+              document.currentScript.parentElement.addEventListener('mousemove', (e) => {
+                const svg = e.currentTarget;
+                const rect = svg.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                const crosshair = svg.getElementById('crosshair');
+                const h = svg.getElementById('crosshair-h');
+                const v = svg.getElementById('crosshair-v');
+                const coords = svg.getElementById('coordinates');
+
+                crosshair.style.display = 'block';
+                h.setAttribute('x1', '0');
+                h.setAttribute('x2', '720');
+                h.setAttribute('y1', y);
+                h.setAttribute('y2', y);
+                v.setAttribute('x1', x);
+                v.setAttribute('x2', x);
+                v.setAttribute('y1', '0');
+                v.setAttribute('y2', '260');
+
+                // Calculate real coordinates using inverse transformation
+                const matrix = {"a":83.72093023255816,"c":0,"e":952.3255813953481,"b":0,"d":-83.72093023255816,"f":-466.5116279069763};
+                // Manually invert and apply the affine transform
+                // Since we only use translate and scale, we can directly compute:
+                // x' = (x - tx) / sx
+                // y' = (y - ty) / sy
+                const sx = matrix.a;
+                const sy = matrix.d;
+                const tx = matrix.e;
+                const ty = matrix.f;
+                const realPoint = {
+                  x: (x - tx) / sx,
+                  y: (y - ty) / sy // Flip y back since we used negative scale
+                }
+
+                coords.textContent = `(${realPoint.x.toFixed(2)}, ${realPoint.y.toFixed(2)})`;
+                coords.setAttribute('x', (x + 5).toString());
+                coords.setAttribute('y', (y - 5).toString());
+              });
+              document.currentScript.parentElement.addEventListener('mouseleave', () => {
+                document.currentScript.parentElement.getElementById('crosshair').style.display = 'none';
+              });
+            ]]></script></svg>

@@ -13,6 +13,7 @@ import {
   shortenTerminalEscapes,
   type RoutedBranch,
 } from "./shortenTerminalEscapes"
+import { simplifyBgaStaircases } from "./simplifyBgaStaircases"
 import { BgaTrackSearch } from "./BgaTrackSearch"
 import {
   findTerminalEscape,
@@ -67,6 +68,7 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
   private search!: BgaTrackSearch
   private readonly branches: RoutedBranch[] = []
   private nextBranchToShorten = 0
+  private nextBranchToSimplify = 0
   private blockedNets: Net[] = []
   private readonly promotedNets = new Set<Net>()
 
@@ -174,13 +176,20 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
         return
       }
       // Only shorten escapes after every net has a legal route.
-      const branch = this.branches[this.nextBranchToShorten++]
-      if (!branch || !this.escapes.size) this.solved = true
-      else
-        shortenTerminalEscapes(branch, {
+      if (
+        this.escapes.size &&
+        this.nextBranchToShorten < this.branches.length
+      ) {
+        shortenTerminalEscapes(this.branches[this.nextBranchToShorten++]!, {
           copper: this.copper,
           search: this.search,
         })
+        return
+      }
+      // Finish all via choices before moving any bends.
+      const branch = this.branches[this.nextBranchToSimplify++]
+      if (branch) simplifyBgaStaircases(branch, this.copper)
+      else this.solved = true
       return
     }
     if (this.pairs.length === 0) {
