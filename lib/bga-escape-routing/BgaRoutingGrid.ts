@@ -6,6 +6,7 @@ import type {
 
 // An even subdivision represents both ball centers and the centerline between rows.
 export const cellsPerBallPitch = 16
+export const maxEscapeSteps = 3 * cellsPerBallPitch
 export const gridNeighbors = [
   [1, 0],
   [-1, 0],

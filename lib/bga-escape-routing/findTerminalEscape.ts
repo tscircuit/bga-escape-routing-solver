@@ -1,6 +1,6 @@
 import FlatQueue from "flatqueue"
 import type { BgaConnectionPoint, BgaTerminalId } from "./types"
-import { cellsPerBallPitch, gridNeighbors } from "./BgaRoutingGrid"
+import { gridNeighbors, maxEscapeSteps } from "./BgaRoutingGrid"
 import type { BgaRoutingCopper } from "./BgaRoutingCopper"
 import { reachableSurfaceSpans } from "./reachableSurfaceSpans"
 
@@ -41,14 +41,13 @@ export function findTerminalEscape(
   let count = 0
   let distance = Infinity
   // Keep newly placed vias local; an existing owned barrel may need a longer approach.
-  const maxSteps = 3 * cellsPerBallPitch
   const remainingViaSites = copper.getReusableViaSites(terminal.owner)
   while (frontier.length > 0) {
     const { cell, cost } = frontier.pop()!
     if (cost !== costs.get(cell)) continue
     // Once the local radius and nearest escape are settled, only reachability
     // matters for the remaining same-net barrels.
-    if (cost > maxSteps && count > 0) {
+    if (cost > maxEscapeSteps && count > 0) {
       if (remainingViaSites.size === 0) break
       for (const [first, last] of reachableSurfaceSpans(terminal, copper)) {
         for (let site = first; site <= last; site++) {
@@ -62,7 +61,7 @@ export function findTerminalEscape(
     }
     const viaSite = cell % grid.layerSize
     if (
-      (cost <= maxSteps || remainingViaSites.has(viaSite)) &&
+      (cost <= maxEscapeSteps || remainingViaSites.has(viaSite)) &&
       copper.canPlaceVia(viaSite, terminal.owner)
     ) {
       count++
@@ -92,7 +91,7 @@ export function findTerminalEscape(
       if (owner !== 0 && owner !== terminal.owner) continue
       const nextCost = cost + (dx && dy ? Math.SQRT2 : 1)
       if (
-        (nextCost > maxSteps && remainingViaSites.size === 0) ||
+        (nextCost > maxEscapeSteps && remainingViaSites.size === 0) ||
         nextCost >= (costs.get(neighbor) ?? Infinity)
       )
         continue

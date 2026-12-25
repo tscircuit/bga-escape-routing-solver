@@ -9,6 +9,10 @@ import { getLayerIndex } from "./routingLayers"
 import { getBgaRoutingGraphics } from "./getBgaRoutingGraphics"
 import { BgaRoutingCopper } from "./BgaRoutingCopper"
 import { BgaRoutingGrid } from "./BgaRoutingGrid"
+import {
+  shortenTerminalEscapes,
+  type RoutedBranch,
+} from "./shortenTerminalEscapes"
 import { BgaTrackSearch } from "./BgaTrackSearch"
 import {
   findTerminalEscape,
@@ -61,7 +65,8 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
   private pairIndex = 0
   failure?: RoutingFailure
   private search!: BgaTrackSearch
-  private readonly routes: BgaTrace[] = []
+  private readonly branches: RoutedBranch[] = []
+  private nextBranchToShorten = 0
   private blockedNets: Net[] = []
   private readonly promotedNets = new Set<Net>()
 
@@ -75,7 +80,7 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
       stage: this.stage,
       countedTerminals: this.sites.size,
       reservedEscapes: this.escapes.size,
-      routedPointPairs: this.routes.length,
+      routedPointPairs: this.branches.length,
       promotedNets: this.promotedNets.size,
     }
   }
@@ -164,8 +169,18 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
     }
     const net = this.nets[this.netIndex]
     if (!net) {
-      if (this.blockedNets.length > 0) this.restartWithBlockedNetsFirst()
-      else this.solved = true
+      if (this.blockedNets.length > 0) {
+        this.restartWithBlockedNetsFirst()
+        return
+      }
+      // Only shorten escapes after every net has a legal route.
+      const branch = this.branches[this.nextBranchToShorten++]
+      if (!branch || !this.escapes.size) this.solved = true
+      else
+        shortenTerminalEscapes(branch, {
+          copper: this.copper,
+          search: this.search,
+        })
       return
     }
     if (this.pairs.length === 0) {
@@ -220,7 +235,7 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
     }
     this.search.step()
     // Only copper of nets routed earlier in this pass can be taken back.
-    const hasEarlierRoutes = this.routes.length > this.pairIndex
+    const hasEarlierRoutes = this.branches.length > this.pairIndex
     if (
       this.search.failure === "no_path" &&
       hasEarlierRoutes &&
@@ -248,11 +263,11 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
         this.copper,
       ),
     }
-    this.routes.push(trace)
+    this.branches.push({ trace, pair })
     this.updateRoutingStats()
     this.pairIndex++
     if (this.pairIndex < this.pairs.length) return
-    for (const trace of this.routes.slice(-this.pairs.length)) {
+    for (const { trace } of this.branches.slice(-this.pairs.length)) {
       this.copper.markRoute(trace.route, pair.start.owner)
     }
     this.pairIndex = 0
@@ -265,7 +280,7 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
    * in this pass were not yet marked on the copper. */
   private setBlockedNetAside(net: Net): void {
     this.blockedNets.push(net)
-    this.routes.length -= this.pairIndex
+    this.branches.length -= this.pairIndex
     this.pairIndex = 0
     this.pairs = []
     this.netIndex++
@@ -290,7 +305,7 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
         escape.owner,
       )
     }
-    this.routes.length = 0
+    this.branches.length = 0
     this.netIndex = 0
     this.updateRoutingStats()
   }
@@ -365,7 +380,7 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
 
   override getOutput(): BgaTrace[] {
     if (!this.solved) throw new Error("BGA escape routing has not completed")
-    return this.routes
+    return this.branches.map(({ trace }) => trace)
   }
 
   override getConstructorParams(): [BgaRoutingInput] {
@@ -382,7 +397,7 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
           0,
         ))
     return total
-      ? (this.sites.size + this.escapes.size + this.routes.length) / total
+      ? (this.sites.size + this.escapes.size + this.branches.length) / total
       : 0
   }
 
@@ -396,7 +411,7 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
             terminalId: escape.terminalId,
             route: getReservedEscapeRoute(escape, this.copper),
           })),
-      routes: this.routes,
+      routes: this.branches.map(({ trace }) => trace),
     })
   }
 }

@@ -1,5 +1,9 @@
 import FlatQueue from "flatqueue"
-import { cellsPerBallPitch, gridNeighbors } from "./BgaRoutingGrid"
+import {
+  cellsPerBallPitch,
+  gridNeighbors,
+  maxEscapeSteps,
+} from "./BgaRoutingGrid"
 import type { BgaRoutingCopper } from "./BgaRoutingCopper"
 
 type TrackEndpoints = {
@@ -7,6 +11,7 @@ type TrackEndpoints = {
   end: number
   startViaSite?: number
   endViaSite?: number
+  surfaceOnly?: boolean
   owner: number
   width: number
 }
@@ -57,12 +62,30 @@ export class BgaTrackSearch {
     this.active = true
   }
 
+  /** Use the same three-pitch radius as a local terminal escape. */
+  findSurfacePath(endpoints: TrackEndpoints): number[] | undefined {
+    const { grid } = this.copper
+    const layer = Math.floor(endpoints.start / grid.layerSize)
+    if (
+      !grid.signalLayers.includes(layer) ||
+      layer !== Math.floor(endpoints.end / grid.layerSize)
+    )
+      return
+    const a = grid.getPoint(endpoints.start)
+    const b = grid.getPoint(endpoints.end)
+    if (Math.hypot(a.x - b.x, a.y - b.y) > maxEscapeSteps * grid.step) return
+    this.start({ ...endpoints, surfaceOnly: true })
+    while (this.active && !this.failure) this.step()
+    return this.path
+  }
+
   private enqueue(from: number, move: GridStep): void {
     const { cell, distance, x, y } = move
     const owner = this.wires[cell]
     if (this.visited[cell] || (owner !== 0 && owner !== this.endpoints.owner))
       return
     const cost = this.costs[from]! + distance
+    if (this.endpoints.surfaceOnly && cost > maxEscapeSteps) return
     if (cost >= this.costs[cell]! - 1e-6) return
     this.costs[cell] = cost
     this.parents[cell] = from
@@ -71,7 +94,13 @@ export class BgaTrackSearch {
     const planarDistance =
       Math.max(dx, dy) + (Math.SQRT2 - 1) * Math.min(dx, dy)
     // Weighted octile A* favors progress across open routing layers.
-    this.frontier.push(cell, cost + 1.125 * planarDistance)
+    // On short surface approaches prefer continuing straight by one grid
+    // step in the queue. Keep the actual distance for the escape radius.
+    const turn =
+      this.endpoints.surfaceOnly &&
+      from !== this.endpoints.start &&
+      cell - from !== from - this.parents[from]!
+    this.frontier.push(cell, cost + 1.125 * planarDistance + (turn ? 1 : 0))
   }
 
   /** Yield between batches so a long A* search can be cancelled or visualized. */
@@ -111,6 +140,7 @@ export class BgaTrackSearch {
           y: row,
         })
       }
+      if (this.endpoints.surfaceOnly) continue
       // Terminal vias are reserved on every layer. Each end of this branch
       // may use its own barrel even when additional drilling here is forbidden.
       const site = cell % grid.layerSize

@@ -2,6 +2,7 @@ import { expect, test } from "bun:test"
 import type { BgaRoutingBoard, BgaTrace } from "lib"
 import { BgaRoutingCopper } from "lib/bga-escape-routing/BgaRoutingCopper"
 import { BgaRoutingGrid } from "lib/bga-escape-routing/BgaRoutingGrid"
+import { hasWireClearance } from "lib/bga-escape-routing/hasWireClearance"
 import { twoPadEscape } from "./fixtures/two-pad-escape"
 
 test("wire occupancy keeps the declared clearance to a fixed drilled hole", (): void => {
@@ -42,4 +43,11 @@ test("wire occupancy keeps the declared clearance to a fixed drilled hole", (): 
   expect(normal.wires.get(0.1)![near]).toBe(0)
   expect(strict.wires.get(0.1)![near]).toBe(-1)
   expect(strict.wires.get(0.1)![far]).toBe(0)
+
+  const route: BgaTrace["route"] = [
+    { route_type: "wire", x: 0.3, y: -0.5, layer: "inner2", width: 0.1 },
+    { route_type: "wire", x: 0.3, y: 0.5, layer: "inner2", width: 0.1 },
+  ]
+  expect(hasWireClearance({ route, owner: 1 }, normal)).toBe(true)
+  expect(hasWireClearance({ route, owner: 1 }, strict)).toBe(false)
 })

@@ -30,5 +30,9 @@ test("shows the fixed trunk, reserved surface escapes, and completed branch in o
 
   solver.solve()
   expect(solver.getOutput()).toHaveLength(1)
+  expect(solver.getOutput()[0]!.route).toEqual([
+    expect.objectContaining({ layer: "top", start_pcb_port_id: "port_0" }),
+    expect.objectContaining({ layer: "top", end_pcb_port_id: "port_1" }),
+  ])
   await expectRoutingSnapshot({ solver, stage: "routed-branch" })
 })
