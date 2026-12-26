@@ -86,14 +86,27 @@ export class BgaRoutingGrid {
       bounds.maxY - edgeMargin,
       terminalBounds.maxY + routingMargin,
     )
+    // Work in cell indices relative to the same center on both sides.
+    // Translating the board can turn an exact 32 into 31.999999999999993.
+    const cellTolerance = 1e-9
+    const firstColumn = Math.ceil(
+      (minX - bga.center.x) / this.step - cellTolerance,
+    )
+    const lastColumn = Math.floor(
+      (maxX - bga.center.x) / this.step + cellTolerance,
+    )
+    const firstRow = Math.ceil(
+      (minY - bga.center.y) / this.step - cellTolerance,
+    )
+    const lastRow = Math.floor(
+      (maxY - bga.center.y) / this.step + cellTolerance,
+    )
     this.origin = {
-      x:
-        bga.center.x + Math.ceil((minX - bga.center.x) / this.step) * this.step,
-      y:
-        bga.center.y + Math.ceil((minY - bga.center.y) / this.step) * this.step,
+      x: bga.center.x + firstColumn * this.step,
+      y: bga.center.y + firstRow * this.step,
     }
-    this.columns = Math.floor((maxX - this.origin.x) / this.step) + 1
-    this.rows = Math.floor((maxY - this.origin.y) / this.step) + 1
+    this.columns = lastColumn - firstColumn + 1
+    this.rows = lastRow - firstRow + 1
     this.layerCount = board.layerCount
     this.layerSize = this.columns * this.rows
     this.cellCount = this.layerCount * this.layerSize
