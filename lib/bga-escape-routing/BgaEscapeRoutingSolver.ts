@@ -189,7 +189,10 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
       // Finish all via choices before moving any bends.
       const branch = this.branches[this.nextBranchToSimplify++]
       if (branch) simplifyBgaStaircases(branch, this.copper)
-      else this.solved = true
+      else {
+        this.reserveFixedTraceIds()
+        this.solved = true
+      }
       return
     }
     if (this.pairs.length === 0) {
@@ -384,6 +387,22 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
       this.stage = "reserve_escapes"
     } else {
       this.stage = "route_connections"
+    }
+  }
+
+  /** A partial reroute can supply our own earlier branches as fixed copper.
+   * Resolve collisions only on the final pass, after any routing restarts. */
+  private reserveFixedTraceIds(): void {
+    const usedIds = new Set(
+      this.input.board.fixedTraces.map((trace) => trace.pcb_trace_id),
+    )
+    for (const { trace } of this.branches) {
+      const baseId = trace.pcb_trace_id
+      let revision = 1
+      while (usedIds.has(trace.pcb_trace_id)) {
+        trace.pcb_trace_id = `${baseId}_r${revision++}`
+      }
+      usedIds.add(trace.pcb_trace_id)
     }
   }
 
