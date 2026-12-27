@@ -113,9 +113,7 @@ export class BgaRoutingCopper {
       for (const point of trace.route) {
         if (point.route_type !== "via") continue
         if (
-          (point.layers !== undefined &&
-            (!point.layers.includes("top") ||
-              !point.layers.includes("bottom"))) ||
+          this.getViaSpanLayers(point.layers).length !== this.grid.layerCount ||
           Math.abs(
             (point.via_diameter ?? this.via.padDiameter) - this.via.padDiameter,
           ) > geometryTolerance ||
@@ -199,6 +197,18 @@ export class BgaRoutingCopper {
     }
   }
 
+  private getViaSpanLayers(layers?: readonly string[]): number[] {
+    if (!layers?.length) return this.layers
+    let minLayer = this.grid.layerCount - 1
+    let maxLayer = 0
+    for (const layer of layers) {
+      const index = getLayerIndex(layer, this.grid.layerCount)
+      if (index < minLayer) minLayer = index
+      if (index > maxLayer) maxLayer = index
+    }
+    return this.layers.filter((layer) => layer >= minLayer && layer <= maxLayer)
+  }
+
   markRoute(route: BgaTrace["route"], owner: number): void {
     for (const [index, point] of route.entries()) {
       if (point.route_type === "via") {
@@ -216,7 +226,7 @@ export class BgaRoutingCopper {
           },
           distance: (x, y) => Math.hypot(x - point.x, y - point.y),
           segmentDistance: (a, b) => pointToSegmentDistance(point, a, b),
-          layers: this.layers,
+          layers: this.getViaSpanLayers(point.layers),
           wireClearance: Math.max(
             padDiameter / 2 + this.clearance,
             holeDiameter / 2 + (this.board.minTraceToHoleEdgeClearance ?? 0),
