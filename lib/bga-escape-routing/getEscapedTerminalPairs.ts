@@ -12,16 +12,24 @@ type PairingInput = {
   pointPairs?: BgaConnection[]
   connectionName?: BgaConnectionName
   fixedTraces?: readonly BgaTrace[]
+  fixedGroups?: ReadonlyMap<BgaTerminalId, ReadonlySet<BgaTerminalId>>
 }
 
 /** Supplied copper joins physical terminals before any new branch is routed. */
-function getFixedTerminalGroups(
+export function getFixedTerminalGroups(
   traces: readonly BgaTrace[],
 ): Map<BgaTerminalId, Set<BgaTerminalId>> {
   const groups = new Map<BgaTerminalId, Set<BgaTerminalId>>()
   for (const trace of traces) {
+    const ids = [trace.pcb_trace_id, ...(trace.connectsTo ?? [])]
+    // Native wire endpoints can identify pads even without trace-level connectsTo.
+    for (const point of trace.route) {
+      if (point.route_type !== "wire") continue
+      if (point.start_pcb_port_id) ids.push(point.start_pcb_port_id)
+      if (point.end_pcb_port_id) ids.push(point.end_pcb_port_id)
+    }
     const connected = new Set<BgaTerminalId>()
-    for (const id of [trace.pcb_trace_id, ...(trace.connectsTo ?? [])]) {
+    for (const id of ids) {
       connected.add(id)
       for (const other of groups.get(id) ?? []) connected.add(other)
     }
@@ -36,11 +44,11 @@ export function getEscapedTerminalPairs(
     terminals,
     pointPairs,
     fixedTraces = [],
+    fixedGroups = getFixedTerminalGroups(fixedTraces),
     connectionName: netName,
   }: PairingInput,
   grid: BgaRoutingGrid,
 ): TerminalPair[] | undefined {
-  const fixedGroups = getFixedTerminalGroups(fixedTraces)
   const components = new Set(
     terminals.map(
       (terminal) => fixedGroups.get(terminal.terminalId) ?? terminal.terminalId,

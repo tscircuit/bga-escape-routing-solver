@@ -22,7 +22,10 @@ import {
   type TerminalEscape,
 } from "./findTerminalEscape"
 import { hasSurfaceRoutingAccess } from "./hasSurfaceRoutingAccess"
-import { getEscapedTerminalPairs } from "./getEscapedTerminalPairs"
+import {
+  getEscapedTerminalPairs,
+  getFixedTerminalGroups,
+} from "./getEscapedTerminalPairs"
 import {
   getEscapedTraceRoute,
   getReservedEscapeRoute,
@@ -52,6 +55,7 @@ type RoutingStage =
 /** Plan narrow BGA surface escapes before the interconnect competes for through-via sites. */
 export class BgaEscapeRoutingSolver extends BaseSolver {
   private copper!: BgaRoutingCopper
+  private fixedGroups!: ReturnType<typeof getFixedTerminalGroups>
   private nets: Net[] = []
   private terminals: RoutingTerminal[] = []
   private readonly sites = new Map<RoutingTerminal, EscapeSites>()
@@ -148,6 +152,7 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
       this.terminals.push(...terminals)
     }
     this.nets.sort((a, b) => a.span - b.span)
+    this.fixedGroups = getFixedTerminalGroups(board.fixedTraces)
     this.copper = new BgaRoutingCopper(grid, board)
     this.search = new BgaTrackSearch(this.copper)
     if (this.input.terminalRouting === "start_on_pad") {
@@ -202,7 +207,7 @@ export class BgaEscapeRoutingSolver extends BaseSolver {
           ),
           pointPairs: net.pointPairs,
           connectionName: net.connection.name,
-          fixedTraces: this.input.board.fixedTraces,
+          fixedGroups: this.fixedGroups,
         },
         this.copper.grid,
       )
