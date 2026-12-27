@@ -70,7 +70,40 @@ export class BgaRoutingCopper {
     }
     this.viaKeepout = new Int32Array(grid.layerSize)
     this.viaPadOwners = new Int32Array(grid.layerSize)
+    this.resolvePadOwners()
     this.markBoard()
+  }
+
+  /** Each pad links its connectivity keys. Resolve the whole group before
+   * marking any copper so neither pad order nor reroutes change ownership. */
+  private resolvePadOwners(): void {
+    const neighbors = new Map<BgaConnectivityKey, BgaConnectivityKey[]>()
+    for (const { connectedTo } of this.board.obstacles) {
+      if (connectedTo.length < 2) continue
+      const first = connectedTo[0]!
+      if (!neighbors.has(first)) neighbors.set(first, [])
+      for (const key of connectedTo.slice(1)) {
+        if (!neighbors.has(key)) neighbors.set(key, [])
+        neighbors.get(first)!.push(key)
+        neighbors.get(key)!.push(first)
+      }
+    }
+
+    for (const start of neighbors.keys()) {
+      const group = new Set([start])
+      let owner: number | undefined
+      // Set iteration also visits newly discovered keys, once per key.
+      for (const key of group) {
+        for (const neighbor of neighbors.get(key)!) group.add(neighbor)
+        neighbors.delete(key)
+        const known = this.ownerByConnectivityKey.get(key)
+        if (known === undefined) continue
+        if (owner === undefined) owner = known
+        else if (owner !== known) owner = foreignCopper
+      }
+      if (owner === undefined) continue
+      for (const key of group) this.ownerByConnectivityKey.set(key, owner)
+    }
   }
 
   /** Clear all routed copper and mark the board's pads and fixed traces again
@@ -82,11 +115,9 @@ export class BgaRoutingCopper {
     this.viaPadOwners.fill(0)
     this.existingViaOwners.clear()
     for (const obstacle of this.board.obstacles) {
-      const owner = obstacle.connectedTo
-        .map((connectivityKey) =>
-          this.ownerByConnectivityKey.get(connectivityKey),
-        )
-        .find((owner) => owner !== undefined)
+      const [key] = obstacle.connectedTo
+      const owner =
+        key === undefined ? undefined : this.ownerByConnectivityKey.get(key)
       this.mark({
         ...getPadGeometry(obstacle),
         owner: owner ?? foreignCopper,
@@ -100,16 +131,13 @@ export class BgaRoutingCopper {
           geometryTolerance,
         pad: true,
       })
-      if (owner === undefined) continue
-      for (const id of obstacle.connectedTo)
-        this.ownerByConnectivityKey.set(id, owner)
     }
     for (const trace of this.board.fixedTraces) {
       let owner = this.ownerByConnectivityKey.get(trace.connection_name)
       if (owner === undefined && trace.source_trace_id)
         owner = this.ownerByConnectivityKey.get(trace.source_trace_id)
       this.markRoute(trace.route, owner ?? foreignCopper)
-      if (owner === undefined) continue
+      if (owner === undefined || owner === foreignCopper) continue
       for (const point of trace.route) {
         if (point.route_type !== "via") continue
         if (
