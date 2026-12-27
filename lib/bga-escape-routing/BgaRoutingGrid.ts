@@ -37,6 +37,11 @@ export class BgaRoutingGrid {
     bga,
     signalLayers,
   }: Omit<BgaEscapeRoutingSolverInput, "pointPairs">) {
+    for (const layer of signalLayers) {
+      if (!Number.isInteger(layer) || layer < 0 || layer >= board.layerCount) {
+        throw new Error(`Invalid BGA signal layer: ${layer}`)
+      }
+    }
     this.signalLayers = signalLayers
     this.innerSignalLayers = signalLayers.filter(
       (z) => z > 0 && z < board.layerCount - 1,
