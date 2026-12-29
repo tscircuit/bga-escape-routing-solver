@@ -255,10 +255,13 @@ export class BgaRoutingCopper {
           segmentDistance: (a, b) =>
             segmentToSegmentMinDistance(a, b, point, end),
           wireClearance: width / 2 + this.clearance,
+          // A through via must clear this wire at both its pad and drill edges.
           viaClearance:
-            (width + this.via.padDiameter) / 2 +
-            this.clearance +
-            geometryTolerance,
+            Math.max(
+              (width + this.via.padDiameter) / 2 + this.clearance,
+              (width + this.via.holeDiameter) / 2 +
+                (this.board.minTraceToHoleEdgeClearance ?? 0),
+            ) + geometryTolerance,
         })
       } else {
         throw new Error(
