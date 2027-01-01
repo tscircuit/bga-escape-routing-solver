@@ -1,4 +1,5 @@
-import type { BgaConnectionName, BgaTrace } from "./types"
+import type { BgaConnectionName, BgaTrace, BgaWire } from "./types"
+import { continuesStraight } from "./continuesStraight"
 import { getLayerName } from "./routingLayers"
 import type { BgaRoutingCopper } from "./BgaRoutingCopper"
 import type { RoutingTerminal, TerminalEscape } from "./findTerminalEscape"
@@ -77,6 +78,33 @@ export function getReservedEscapeRoute(
   return route
 }
 
+function needsGridEntryVertex({
+  terminalWire,
+  gridWire,
+  adjacentPoint,
+  hasReservedVia,
+  isStart,
+}: {
+  terminalWire: BgaWire
+  gridWire: BgaWire
+  adjacentPoint: Route[number] | undefined
+  hasReservedVia: boolean
+  isStart: boolean
+}): boolean {
+  if (
+    Math.hypot(gridWire.x - terminalWire.x, gridWire.y - terminalWire.y) <= 1e-9
+  ) {
+    return false
+  }
+  if (hasReservedVia || adjacentPoint?.route_type !== "wire") {
+    return true
+  }
+  const triple: [BgaWire, BgaWire, BgaWire] = isStart
+    ? [terminalWire, gridWire, adjacentPoint]
+    : [adjacentPoint, gridWire, terminalWire]
+  return !continuesStraight(triple)
+}
+
 export function getEscapedTraceRoute(
   branch: TerminalPair & { path: number[] },
   copper: BgaRoutingCopper,
@@ -116,17 +144,27 @@ export function getEscapedTraceRoute(
     end_pcb_port_id: end.point.pcb_port_id,
   }
   if (first === last) return [startWire, endWire]
-  // A surface route starts at the pad center. Keep a separate grid vertex
-  // when it locates a drill or begins a reserved escape.
+  // Preserve the snapped grid vertex whenever attaching an off-grid terminal
+  // would bend a grid-aligned run or skip a reserved drill/escape.
   if (
-    (start.viaSite !== undefined || route[1]?.route_type === "via") &&
-    Math.hypot(first.x - startWire.x, first.y - startWire.y) > 1e-9
+    needsGridEntryVertex({
+      terminalWire: startWire,
+      gridWire: first,
+      adjacentPoint: route[1],
+      hasReservedVia: start.viaSite !== undefined,
+      isStart: true,
+    })
   )
     route.unshift(startWire)
   else Object.assign(first, startWire)
   if (
-    (end.viaSite !== undefined || route.at(-2)?.route_type === "via") &&
-    Math.hypot(last.x - endWire.x, last.y - endWire.y) > 1e-9
+    needsGridEntryVertex({
+      terminalWire: endWire,
+      gridWire: last,
+      adjacentPoint: route.at(-2),
+      hasReservedVia: end.viaSite !== undefined,
+      isStart: false,
+    })
   )
     route.push(endWire)
   else Object.assign(last, endWire)
