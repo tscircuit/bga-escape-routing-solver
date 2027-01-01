@@ -8,6 +8,7 @@ export function isBgaWireSegmentClear(
   { from, to, owner }: { from: BgaWire; to: BgaWire; owner: number },
   copper: BgaRoutingCopper,
 ): boolean {
+  if (from.layer !== to.layer) return false
   const { grid, wires } = copper
   const z = getLayerIndex(from.layer, grid.layerCount)
   const first = grid.getCell(from, z)
@@ -18,9 +19,11 @@ export function isBgaWireSegmentClear(
   if (dx && dy && Math.abs(dx) !== Math.abs(dy)) return false
   // Follow the same eight grid directions and width-specific mask as BgaTrackSearch.
   const stride = Math.sign(dx) + Math.sign(dy) * grid.columns
-  const mask = wires.get(from.width)!
-  for (let cell = first; cell !== last; cell += stride) {
+  const mask = wires.get(from.width)
+  if (!mask) return false
+  for (let cell = first; ; cell += stride) {
     if (mask[cell] !== 0 && mask[cell] !== owner) return false
+    if (cell === last) break
   }
   return hasWireClearance({ route: [from, to], owner }, copper)
 }
